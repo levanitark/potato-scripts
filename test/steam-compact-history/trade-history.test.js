@@ -31,3 +31,24 @@ test("hover calls map element ids to assets", () => {
     assert.deepEqual(assets.get("trade0_givenitem3"), { appid: "440", contextid: "2", assetid: "15000000002" });
     assert.deepEqual(assets.get("trade4_givenitem0"), { appid: "730", contextid: "2", assetid: "9" });
 });
+
+import { isTradeOffersPage, offerItemKey } from "../../scripts/steam-compact-history/src/trade-offers.js";
+
+test("trade offers page paths: incoming, sent, and their history", () => {
+    assert.equal(isTradeOffersPage("/id/someone/tradeoffers/"), true);
+    assert.equal(isTradeOffersPage("/id/someone/tradeoffers"), true);
+    assert.equal(isTradeOffersPage("/id/someone/tradeoffers/sent/"), true);
+    assert.equal(isTradeOffersPage("/profiles/76561198000000000/tradeoffers/sent"), true);
+    assert.equal(isTradeOffersPage("/id/someone/tradehistory"), false);
+    assert.equal(isTradeOffersPage("/tradeoffer/12345/"), false);
+});
+
+test("offer items group by class info, missing items apart", () => {
+    const tile = (info, missing = false) => ({
+        getAttribute: name => (name === "data-economy-item" ? info : null),
+        classList: { contains: cls => cls === "missing" && missing },
+    });
+    assert.equal(offerItemKey(tile("classinfo/440/5564/11040547")), "classinfo/440/5564/11040547");
+    assert.equal(offerItemKey(tile("classinfo/440/5564/11040547", true)), "classinfo/440/5564/11040547|missing");
+    assert.equal(offerItemKey(tile(null)), null);
+});

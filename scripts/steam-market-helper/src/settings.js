@@ -7,7 +7,7 @@ export const DEFAULTS = {
     keyPrice: 0, // in wallet currency; 0 = use the Steam market's lowest key price
     refPerKey: 0, // 0 = use pricedb.io's key price
     showKeys: true,
-    showFees: true,
+    showFees: false,
     showRef: false,
     showLinks: true,
     showKillstreak: true,
@@ -21,9 +21,9 @@ export function setting(key) {
 }
 
 const CHECKBOXES = [
-    ["showKeys", "Show ≈ keys on prices"],
-    ["showFees", "Show ≈ keys after the 13% Steam fee"],
-    ["showRef", "Show ≈ keys + ref"],
+    ["showKeys", "Show ~keys above prices (ref under 1 key)"],
+    ["showFees", "Also show what the seller gets after the 13% fee"],
+    ["showRef", "Keys + ref instead of decimal keys"],
     ["showLinks", "Site buttons on each listing"],
     ["showKillstreak", "Killstreak sheen / killstreaker / Fabricator parts"],
     ["enablePriceDB", "PriceDB buttons (looks up the item's SKU)"],

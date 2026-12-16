@@ -30,6 +30,6 @@ export function collectionBadge(info) {
     addStyle(CSS, "potato-ui-collection");
     return el("div", { className: "potato-collection", title: "Collection and grade (Potato)" },
         info.collection && el("span", { className: "potato-collection-name" }, "\u{1F4E6} ", info.collection),
-        info.grade && el("span", { className: "potato-grade", style: { color: info.gradeColor } }, `${info.grade} Grade`),
+        info.grade && el("span", { className: "potato-grade", style: { color: info.gradeColor, "--potato-grade-color": info.gradeColor } }, `${info.grade} Grade`),
     );
 }

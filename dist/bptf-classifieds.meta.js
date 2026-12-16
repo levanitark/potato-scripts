@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         = Potato = Backpack.tf Classifieds
 // @namespace    https://github.com/levanitark/potato-scripts
-// @version      1.0.0
-// @description  backpack.tf item pages: links to Marketplace.tf, STN.tf, Mannco, Gladiator, Next snapshots and Archivist for every item, its collection and grade, and an effect & quality picker.
+// @version      1.1.0
+// @description  backpack.tf item pages: links to the Steam Market, Marketplace.tf, STN.tf, Mannco, Gladiator, Next snapshots and Archivist for every item, its collection and grade, and an effect & quality picker.
 // @author       Potato
 // @homepageURL  https://github.com/levanitark/potato-scripts#bptf-classifieds
 // @supportURL   https://github.com/levanitark/potato-scripts/issues
@@ -12,8 +12,10 @@
 // @license      MIT
 // @match        *://backpack.tf/stats/*
 // @match        *://www.backpack.tf/stats/*
+// @connect      steamcommunity.com
 // @grant        GM_getValue
 // @grant        GM_setValue
+// @grant        GM_xmlhttpRequest
 // @grant        GM_registerMenuCommand
 // @run-at       document-end
 // @noframes

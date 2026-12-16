@@ -53,7 +53,8 @@ export function hookFetch() {
     if (!originalFetch || originalFetch.__potato) return;
     const wrapped = function (input, init) {
         const promise = originalFetch.apply(this, arguments);
-        const url = typeof input === "string" ? input : input?.url ?? "";
+        // Steam passes a URL object; others pass a string or a Request.
+        const url = typeof input === "string" ? input : input?.href ?? input?.url ?? String(input ?? "");
         if (url.includes("QueryListingsForItem")) {
             promise.then(res => res.clone().json()).then(body => ingest(body?.data ?? body)).catch(() => {});
         }

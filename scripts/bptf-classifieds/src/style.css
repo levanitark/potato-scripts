@@ -131,3 +131,25 @@
     padding: 6px;
     color: #999;
 }
+
+/* Collection & grade under the item name, readable on backpack.tf's white header. */
+.stats-header-title .potato-collection {
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+.stats-header-title .potato-collection .potato-collection-name {
+    color: #333;
+    font-weight: 600;
+}
+.stats-header-title .potato-collection .potato-grade {
+    color: #fff !important;
+    background: var(--potato-grade-color);
+    border: 0;
+    padding: 1px 8px;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+}
+
+.potato-site-link.is-empty {
+    opacity: 0.6;
+}

@@ -2,8 +2,11 @@
 
 import { el } from "../../../shared/dom-utils.js";
 import { SITES } from "../../../shared/site-links.js";
+import { cached, gmJson } from "../../../shared/gm.js";
 
-export const SITE_KEYS = ["marketplace", "stn", "mannco", "gladiator", "snapshots", "archivist"];
+export const SITE_KEYS = ["scm", "marketplace", "stn", "mannco", "gladiator", "snapshots", "archivist"];
+// backpack.tf shows its own box for these sites on some pages; we add ours only when it doesn't.
+const NATIVE_BOX_TITLES = { scm: "Steam Community Market", marketplace: "Marketplace.tf" };
 const HIDDEN_KEY = "hidden_sites";
 const CONTAINER_ID = "potato-site-links";
 
@@ -11,9 +14,10 @@ export function hiddenSites() {
     return new Set(GM_getValue(HIDDEN_KEY, []));
 }
 
-function hasNativeBox(siteName) {
-    return [...document.querySelectorAll(".price-boxes > .price-box")].some(box =>
-        `${box.title} ${box.dataset.originalTitle ?? ""}`.includes(siteName));
+function hasNativeBox(key) {
+    const title = NATIVE_BOX_TITLES[key];
+    return Boolean(title) && [...document.querySelectorAll(".price-boxes > .price-box:not(.potato-site-link)")].some(box =>
+        `${box.title} ${box.dataset.originalTitle ?? ""}`.includes(title));
 }
 
 function siteButton({ name, icon }, url) {
@@ -21,9 +25,35 @@ function siteButton({ name, icon }, url) {
         el("div", { className: "icon" }, el("img", { src: icon, alt: "", loading: "lazy" })),
         el("div", { className: "text" },
             el("div", { className: "value potato-site-caption" }, "View on"),
-            el("div", { className: "subtitle potato-site-name" }, name.replace(/\.(store|tf)$/, "")),
+            el("div", { className: "subtitle potato-site-name" }, name.replace(/\.(store|tf)$/, "").replace(/^Steam /, "")),
         ),
     );
+}
+
+// Steam's lowest price and recent sales for our Steam Market button, like backpack.tf's own box.
+// priceoverview answers {"success":true} with no price when nothing is listed or sold.
+async function fillSteamPrice(button, url) {
+    const name = decodeURIComponent(url.split("/").pop());
+    const caption = button.querySelector(".potato-site-caption");
+    const subtitle = button.querySelector(".potato-site-name");
+    try {
+        const data = await cached(`scm_price_${name}`, 60 * 60 * 1000, async () => {
+            const res = await gmJson(`https://steamcommunity.com/market/priceoverview/?appid=440&currency=1&market_hash_name=${encodeURIComponent(name)}`);
+            if (res?.success !== true) throw new Error("Steam price not available (rate limited?)"); // don't cache
+            return res;
+        });
+        if (data?.lowest_price || data?.median_price) {
+            caption.textContent = data.volume ? `${data.volume} sold recently` : "no recent sales";
+            subtitle.textContent = data.lowest_price ?? data.median_price;
+            button.title = `Steam Community Market: lowest ${data.lowest_price ?? "-"}, median ${data.median_price ?? "-"}`;
+        } else {
+            caption.textContent = "none listed";
+            button.classList.add("is-empty");
+            button.title = "Nothing listed or sold on the Steam Community Market right now";
+        }
+    } catch {
+        // keep the plain "View on Market" button
+    }
 }
 
 export function renderSiteLinks(item) {
@@ -33,10 +63,13 @@ export function renderSiteLinks(item) {
     const hidden = hiddenSites();
     const buttons = SITE_KEYS
         .filter(key => !hidden.has(key))
-        .filter(key => !(key === "marketplace" && hasNativeBox("Marketplace")))
+        .filter(key => !hasNativeBox(key))
         .map(key => {
             const url = SITES[key].url(item);
-            return url && siteButton(SITES[key], url);
+            if (!url) return null;
+            const button = siteButton(SITES[key], url);
+            if (key === "scm") fillSteamPrice(button, url);
+            return button;
         })
         .filter(Boolean);
     const settings = el("button", { type: "button", className: "price-box potato-site-settings", title: "Choose which site buttons to show", onclick: () => openSiteSettings(() => renderSiteLinks(item)) },

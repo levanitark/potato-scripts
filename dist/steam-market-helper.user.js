@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         = Potato = Steam Market Helper
 // @namespace    https://github.com/levanitark/potato-scripts
-// @version      1.0.0
+// @version      1.1.1
 // @description  TF2 on the new Steam Community Market: site buttons, unusual effect, killstreak sheen/killstreaker and Fabricator parts on every listing, prices in keys, PriceDB buttons, collection & grade and a quick navigator.
 // @author       Potato
 // @homepageURL  https://github.com/levanitark/potato-scripts#steam-market-helper
@@ -60,8 +60,12 @@
     const node = document.createElement(tag);
     for (const [key, value] of Object.entries(props ?? {})) {
       if (value == null || value === false) continue;
-      if (key === "style" && typeof value === "object") Object.assign(node.style, value);
-      else if (key === "dataset") Object.assign(node.dataset, value);
+      if (key === "style" && typeof value === "object") {
+        for (const [prop, v] of Object.entries(value)) {
+          if (prop.startsWith("--")) node.style.setProperty(prop, v);
+          else node.style[prop] = v;
+        }
+      } else if (key === "dataset") Object.assign(node.dataset, value);
       else if (key.startsWith("on") && typeof value === "function") node.addEventListener(key.slice(2), value);
       else if (key in node && key !== "list") node[key] = value;
       else node.setAttribute(key, value === true ? "" : value);
@@ -441,7 +445,7 @@
       "div",
       { className: "potato-collection", title: "Collection and grade (Potato)" },
       info.collection && el("span", { className: "potato-collection-name" }, "📦 ", info.collection),
-      info.grade && el("span", { className: "potato-grade", style: { color: info.gradeColor } }, `${info.grade} Grade`)
+      info.grade && el("span", { className: "potato-grade", style: { color: info.gradeColor, "--potato-grade-color": info.gradeColor } }, `${info.grade} Grade`)
     );
   }
 
@@ -584,7 +588,7 @@
     if (!originalFetch || originalFetch.__potato) return;
     const wrapped = function(input, init) {
       const promise = originalFetch.apply(this, arguments);
-      const url = typeof input === "string" ? input : input?.url ?? "";
+      const url = typeof input === "string" ? input : input?.href ?? input?.url ?? String(input ?? "");
       if (url.includes("QueryListingsForItem")) {
         promise.then((res) => res.clone().json()).then((body) => ingest(body?.data ?? body)).catch(() => {
         });
@@ -824,7 +828,7 @@
     refPerKey: 0,
     // 0 = use pricedb.io's key price
     showKeys: true,
-    showFees: true,
+    showFees: false,
     showRef: false,
     showLinks: true,
     showKillstreak: true,
@@ -836,9 +840,9 @@
     return GM_getValue(key, DEFAULTS[key]);
   }
   var CHECKBOXES = [
-    ["showKeys", "Show ≈ keys on prices"],
-    ["showFees", "Show ≈ keys after the 13% Steam fee"],
-    ["showRef", "Show ≈ keys + ref"],
+    ["showKeys", "Show ~keys above prices (ref under 1 key)"],
+    ["showFees", "Also show what the seller gets after the 13% fee"],
+    ["showRef", "Keys + ref instead of decimal keys"],
     ["showLinks", "Site buttons on each listing"],
     ["showKillstreak", "Killstreak sheen / killstreaker / Fabricator parts"],
     ["enablePriceDB", "PriceDB buttons (looks up the item's SKU)"],
@@ -914,21 +918,25 @@
 .potato-market-tag.is-effect { background: rgba(134, 80, 172, 0.35); color: #e3c8ff !important; cursor: default; }
 .potato-market-tag.is-info { background: rgba(255, 255, 255, 0.08); color: #c6d4df !important; cursor: default; }
 .potato-market-tag.is-gold { background: rgba(255, 215, 0, 0.18); color: #ffd700 !important; }
-.potato-market-price {
-    margin-left: auto;
-    text-align: right;
-    font-size: 11px;
-    line-height: 14px;
+/* "~keys" above the card's price: the price row wraps and our line takes a line of its own. */
+.potato-price-host {
+    flex-wrap: wrap;
 }
-.potato-keys { color: #ffd700; font-weight: bold; }
-.potato-keys-fees, .potato-keys-ref { color: #8f98a0; }
+.potato-price-host > .potato-market-price {
+    flex-basis: 100%;
+    order: -1;
+    font-size: 12px;
+    line-height: 15px;
+}
+.potato-keys { color: #66c0f4; }
+.potato-keys-fees { color: #8f98a0; font-size: 11px; }
 
 .potato-market-panel {
     display: flex;
     flex-direction: column;
     gap: 6px;
     padding: 10px 12px;
-    margin-bottom: 12px;
+    margin: 0 0 16px;
     border-radius: 4px;
     background: rgba(0, 0, 0, 0.25);
     color: #c6d4df;
@@ -1026,14 +1034,21 @@
     keyPrice = setting("keyPrice") || autoKeyPrice;
     refPerKey = setting("refPerKey") || await keyPriceRef();
   }
+  function formatInKeys(keys) {
+    if (keys < 1 || setting("showRef")) return `~${priceParts(refToKeysAndRef(keys * refPerKey, refPerKey)).join(" ")}`;
+    return `~${keys.toFixed(2)} keys`;
+  }
   function keyConversion(price) {
-    if (!(price > 0) || !(keyPrice > 0)) return null;
+    if (!setting("showKeys") || !(price > 0) || !(keyPrice > 0) || !(refPerKey > 0)) return null;
     const keys = price / keyPrice;
-    const lines = [];
-    if (setting("showKeys")) lines.push(el("div", { className: "potato-keys" }, `≈ ${keys.toFixed(2)} keys`));
-    if (setting("showFees")) lines.push(el("div", { className: "potato-keys-fees", title: "What the seller receives, in keys (13% Steam fee)" }, `≈ ${(keys * 0.87).toFixed(2)} keys after fees`));
-    if (setting("showRef")) lines.push(el("div", { className: "potato-keys-ref" }, `≈ ${priceParts(refToKeysAndRef(keys * refPerKey, refPerKey)).join(" ")}`));
-    return lines.length ? el("div", { className: "potato-market-price", title: `Key = ${keyPrice} (${setting("keyPrice") ? "your setting" : "Steam market lowest"})` }, ...lines) : null;
+    const afterFees = formatInKeys(keys * 0.87);
+    const node = el("div", {
+      className: "potato-market-price",
+      title: `Key = ${keyPrice} (${setting("keyPrice") ? "your setting" : "Steam market lowest"}), ${refPerKey} ref
+Seller gets ${afterFees.slice(1)} after Steam's 13% fee`
+    }, el("div", { className: "potato-keys" }, formatInKeys(keys)));
+    if (setting("showFees")) node.append(el("div", { className: "potato-keys-fees" }, `${afterFees} after fees`));
+    return node;
   }
   function linkButtons(item) {
     return LINK_KEYS.map(([key, label]) => {
@@ -1093,6 +1108,23 @@
     if (before && before.textContent.trim()) before.append(node);
     else side.prepend(node);
   }
+  function placePrice(row, node) {
+    const leaves = [...row.querySelectorAll("span, div")].filter((e) => !e.children.length && !e.closest(".potato-market-row") && e.textContent.trim());
+    const price = leaves.findLast((e) => MONEY.test(e.textContent));
+    const host = price?.parentElement;
+    if (!host) return false;
+    host.classList.add("potato-price-host");
+    price.before(node);
+    const style = getComputedStyle(host);
+    if (/end|right/.test(style.justifyContent)) {
+      const gap = parseFloat(style.columnGap) || 0;
+      let after = 0;
+      for (let e = price.nextElementSibling; e; e = e.nextElementSibling) after += e.getBoundingClientRect().width + gap;
+      node.style.textAlign = "right";
+      node.style.paddingRight = `${after}px`;
+    }
+    return true;
+  }
   function rowElement(...children) {
     const stop = (event) => event.stopPropagation();
     return el("div", { className: "potato-market-row", onclick: (event) => {
@@ -1102,36 +1134,37 @@
   }
   function decorateListingRows(item, marketName2) {
     for (const row of document.querySelectorAll('a[href*="detail="]')) {
-      if (row.querySelector(".potato-market-row")) continue;
+      if (row.querySelector(".potato-market-row") && row.querySelector(".potato-market-price")) continue;
       const listingId = new URL(row.getAttribute("href"), location.href).searchParams.get("detail");
       const listing = getListing(listingId);
       if (!listing) continue;
       const lines = descriptionLines(listing);
       const effectName2 = effectFromDescriptions(lines);
       const rowItem = effectName2 ? { ...item, effectName: effectName2, effectId: effectId(effectName2) } : item;
+      if (!row.querySelector(".potato-market-price")) {
+        const price = keyConversion(buyerPrice(listing));
+        if (price) placePrice(row, price);
+      }
+      if (row.querySelector(".potato-market-row")) continue;
       const tags = [];
       if (setting("showLinks")) tags.push(...linkButtons(rowItem));
       if (effectName2) tags.push(el("span", { className: "potato-market-tag is-effect" }, effectName2));
       if (setting("showKillstreak")) tags.push(...killstreakTags(lines, marketName2));
-      const price = keyConversion(buyerPrice(listing));
-      if (tags.length || price) placeRow(row, rowElement(...tags, price));
+      if (tags.length) placeRow(row, rowElement(...tags));
     }
   }
-  function findMainColumn() {
+  function findPanelHost() {
     const chart = document.querySelector(".recharts-wrapper");
-    const row = document.querySelector('a[href*="detail="]');
-    if (chart && row) {
-      const ancestors = /* @__PURE__ */ new Set();
-      for (let e2 = chart; e2; e2 = e2.parentElement) ancestors.add(e2);
-      for (let e2 = row; e2; e2 = e2.parentElement) if (ancestors.has(e2)) return e2;
+    for (let e = chart; e?.parentElement && e.parentElement !== document.body; e = e.parentElement) {
+      const width = e.getBoundingClientRect().width;
+      const parentWidth = e.parentElement.getBoundingClientRect().width;
+      if (width > 0 && parentWidth - width > 100) return e;
     }
-    let e = chart;
-    while (e?.parentElement && e.parentElement.children.length < 2) e = e.parentElement;
-    return e?.parentElement ?? null;
+    return null;
   }
   async function renderItemPanel(item, sku, marketName2) {
     if (document.getElementById("potato-market-panel")) return;
-    const main = findMainColumn();
+    const main = findPanelHost();
     if (!main) return;
     const panel = el(
       "div",
@@ -1171,14 +1204,14 @@
   function searchPage() {
     return () => {
       for (const row of document.querySelectorAll('a[href*="/market/listings/440/"]')) {
-        if (row.querySelector(".potato-market-row")) continue;
-        const name = decodeURIComponent(new URL(row.href).pathname.split("/").pop());
-        const item = parseFullName(name);
-        const card = row.firstElementChild ?? row;
-        const priceText = (card.textContent.match(MONEY) ?? [])[0];
-        const tags = setting("showLinks") ? linkButtons(item) : [];
-        const price = priceText ? keyConversion(parseMoney(priceText)) : null;
-        if (tags.length || price) placeRow(row, rowElement(...tags, price));
+        if (!row.querySelector(".potato-market-price")) {
+          const priceText = ((row.firstElementChild ?? row).textContent.match(MONEY) ?? [])[0];
+          const price = priceText ? keyConversion(parseMoney(priceText)) : null;
+          if (price) placePrice(row, price);
+        }
+        if (row.querySelector(".potato-market-row") || !setting("showLinks")) continue;
+        const item = parseFullName(decodeURIComponent(new URL(row.href).pathname.split("/").pop()));
+        placeRow(row, rowElement(...linkButtons(item)));
       }
     };
   }

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         = Potato = Steam Compact Trade/History
 // @namespace    https://github.com/levanitark/potato-scripts
-// @version      1.0.0
-// @description  Collapses identical items on Steam trade history and inventory history into one entry with a count (57 × Refined Metal).
+// @version      1.1.0
+// @description  Collapses identical items on Steam trade history, inventory history and trade offers (incoming, sent and their history) into one entry with a count (57 × Refined Metal).
 // @author       Potato
 // @homepageURL  https://github.com/levanitark/potato-scripts#steam-compact-history
 // @supportURL   https://github.com/levanitark/potato-scripts/issues
@@ -14,6 +14,8 @@
 // @match        https://steamcommunity.com/profiles/*/tradehistory*
 // @match        https://steamcommunity.com/id/*/inventoryhistory*
 // @match        https://steamcommunity.com/profiles/*/inventoryhistory*
+// @match        https://steamcommunity.com/id/*/tradeoffers*
+// @match        https://steamcommunity.com/profiles/*/tradeoffers*
 // @grant        none
 // @run-at       document-end
 // @noframes

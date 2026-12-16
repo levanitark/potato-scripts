@@ -62,7 +62,12 @@ export function el(tag, props = {}, ...children) {
     const node = document.createElement(tag);
     for (const [key, value] of Object.entries(props ?? {})) {
         if (value == null || value === false) continue;
-        if (key === "style" && typeof value === "object") Object.assign(node.style, value);
+        if (key === "style" && typeof value === "object") {
+            for (const [prop, v] of Object.entries(value)) {
+                if (prop.startsWith("--")) node.style.setProperty(prop, v); // CSS variables
+                else node.style[prop] = v;
+            }
+        }
         else if (key === "dataset") Object.assign(node.dataset, value);
         else if (key.startsWith("on") && typeof value === "function") node.addEventListener(key.slice(2), value);
         else if (key in node && key !== "list") node[key] = value;

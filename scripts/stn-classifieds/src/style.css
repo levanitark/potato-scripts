@@ -1,82 +1,216 @@
-.potato-stn-panel {
-    margin-top: 1rem;
-    padding: 10px 12px;
-    border: 1px solid #3a2b54;
-    border-radius: 6px;
-    background: rgba(0, 0, 0, 0.25);
-    max-width: 640px;
+/* Item page, in the style of STN+ (yaboieeek, MIT). */
+.potato-hidden-stn-row {
+    display: none !important;
 }
-.potato-stn-title {
-    font-weight: bold;
-    margin-bottom: 6px;
-}
-.potato-stn-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-bottom: 8px;
-}
-.potato-stn-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    background: #2b2f36;
-    color: #ddd !important;
-    border: 1px solid #444;
-}
-.potato-stn-link:hover {
-    background: #3a404a;
-}
-.potato-stn-link img {
-    width: 16px;
-    height: 16px;
-    border-radius: 3px;
-}
-.potato-stn-orders {
+.potato-stn {
     width: 100%;
-    border-collapse: collapse;
-    font-size: 0.9rem;
+    max-width: 620px;
+    color: #a7a7a7;
 }
-.potato-stn-orders th,
-.potato-stn-orders td {
-    padding: 3px 6px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    text-align: left;
-}
-.potato-stn-orders thead th {
-    color: #9aa;
-    font-weight: normal;
-}
-.potato-stn-pills {
+
+/* Title extras: collection & grade, effect switcher */
+.potato-title-extras {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 6px;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 10px;
 }
-.potato-stn-pill {
+.potato-title-extras .potato-collection {
+    margin: 0;
+    font-size: 14px;
+}
+.potato-title-extras .potato-collection-name {
+    color: #ddd;
+    font-weight: 600;
+}
+.potato-title-extras .potato-grade {
+    color: #fff !important;
+    background: var(--potato-grade-color);
+    border: 0;
     padding: 1px 8px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.08);
-    font-size: 0.8rem;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
 }
-.potato-stn-pill.is-good { color: #9cff78; }
-.potato-stn-pill.is-warn { color: #ffa04d; }
-.potato-stn-pill.is-bad { color: #ff8080; }
-.potato-stn-note {
-    margin-top: 4px;
-    color: #55cc44;
-    font-size: 0.85rem;
+.potato-effect-switch {
+    display: inline-flex;
+    align-items: stretch;
+    margin: 0;
+    color: var(--bs-purple, #8650ac);
+    font-size: 14px;
 }
-.potato-stn-loading {
-    color: #999;
-    font-style: italic;
+.potato-effect-switch > span {
+    padding: 2px 8px;
+    border: 1px solid #3a2b54;
+    border-right: 0;
+    border-radius: 5px 0 0 5px;
 }
-.potato-stn-effect-label {
+.potato-effects {
+    padding: 2px 4px;
+    border: 1px solid #3a2b54;
+    border-radius: 0 5px 5px 0;
+    background: #222;
+    color: #c79af0;
+    font-size: 14px;
+}
+
+/* Buttons: "View on" tiles, then square buttons */
+.potato-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 5px;
+    margin-bottom: 1em;
+}
+.potato-viewon-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    flex: 1 1 300px;
+}
+.potato-viewon {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    margin: 4px 0;
+    gap: 7px;
+    height: 50px;
+    padding: 6px 10px 6px 8px;
+    border: 1px solid #494949;
+    border-radius: 4px;
+    background: #373737;
+    text-decoration: none !important;
 }
-.potato-stn-effects {
-    width: auto;
+.potato-viewon:hover {
+    background: #555;
+}
+.potato-viewon img {
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    object-fit: contain;
+}
+.potato-viewon > span {
+    display: flex;
+    flex-direction: column;
+}
+.potato-viewon-small {
+    color: #93d2ff;
+    font-size: 11px;
+    line-height: 1.1em;
+}
+.potato-viewon-name {
+    color: #eaeaea;
+    font-size: 17px;
+    line-height: 1.1em;
+}
+.potato-stock-buttons {
+    display: flex;
+    gap: 5px;
+    margin-left: auto;
+}
+.potato-square {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 50px;
+    height: 50px;
+    border: 0;
+    border-radius: 4px;
+    color: #fff !important;
+    font-size: 22px;
+    text-decoration: none !important;
+    cursor: pointer;
+}
+.potato-square:hover { filter: brightness(1.15); }
+.potato-square.is-red { background: var(--bs-danger, #dc3545); }
+.potato-square.is-grey { background: var(--bs-secondary, #6c757d); }
+.potato-square.is-blue { background: var(--bs-primary, #0d6efd); font-size: 28px; }
+
+/* Orders */
+.potato-orders-headers {
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid #333;
+    margin-bottom: 5px;
+}
+.potato-orders-headers p,
+.potato-section-label {
+    margin: 0 0 0.4em;
+    font-size: 16px;
+    line-height: 1em;
+}
+.potato-section-label {
+    margin-top: 0.6em;
+}
+.potato-orders-row {
+    display: flex;
+    gap: 5px;
+    margin-bottom: 5px;
+}
+.potato-order {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    min-height: 70px;
+    border-radius: 5px;
+    padding: 3px 12px;
+    background: linear-gradient(45deg, #333, #3f3d3d);
+    box-shadow: -3px 3px 3px rgba(0, 0, 0, 0.35);
+}
+.potato-order-text {
+    flex: 1;
+    min-width: 0;
+}
+.potato-keys {
+    font-size: 1.5em;
+    font-weight: 600;
+    color: #ffedc1;
+}
+.potato-keys.is-usd { color: #55cc44; }
+.potato-metal {
+    color: lightgray;
+    font-weight: 600;
+}
+.potato-stock-count {
+    font-size: 12px;
+    color: #888;
+}
+.potato-strip {
+    width: 40px;
+    margin: -3px -12px -3px 8px;
+    border: 0;
+    border-left: 2px solid #000;
+    border-radius: 0 5px 5px 0;
+    writing-mode: vertical-rl;
+    font-size: 18px;
+    font-weight: 600;
+    color: #000;
+}
+.potato-strip.is-buy { background: var(--bs-warning, #ffc107); }
+.potato-strip.is-sell { background: var(--bs-success, #198754); color: #fff; }
+.potato-strip:disabled { cursor: not-allowed; }
+.potato-order.is-unavailable { filter: grayscale(1) brightness(0.7); }
+.potato-order.is-loading {
+    background: linear-gradient(90deg, #333 30%, #3f3f3f 50%, #333 70%);
+    background-size: 200%;
+    animation: potatoLoading 3s ease-in-out infinite;
+}
+@keyframes potatoLoading {
+    from { background-position: 200%; }
+    to { background-position: 0%; }
+}
+.potato-pill {
+    flex: 1 1 0;
+    padding: 4px;
+    border-radius: 5px;
+    background: linear-gradient(45deg, #333, #3f3d3d);
+    text-align: center;
+    font-weight: 600;
+    color: #bbb;
+}
+.potato-pill.is-good { color: #9cff78; }
+.potato-pill.is-warn { color: #ffa04d; }
+.potato-pill.is-bad { color: #ff8080; }
+.potato-pill.is-invalid { filter: grayscale(1) brightness(0.8); }
+.potato-cache-age {
+    font-size: 13px;
+    color: #888;
 }

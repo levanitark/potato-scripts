@@ -52,14 +52,22 @@ async function loadKeyPrices() {
     refPerKey = setting("refPerKey") || await keyPriceRef();
 }
 
+// "~12.40 keys", or "~3.55 ref" under 1 key (or always keys + ref with that setting).
+function formatInKeys(keys) {
+    if (keys < 1 || setting("showRef")) return `~${priceParts(refToKeysAndRef(keys * refPerKey, refPerKey)).join(" ")}`;
+    return `~${keys.toFixed(2)} keys`;
+}
+
 function keyConversion(price) {
-    if (!(price > 0) || !(keyPrice > 0)) return null;
+    if (!setting("showKeys") || !(price > 0) || !(keyPrice > 0) || !(refPerKey > 0)) return null;
     const keys = price / keyPrice;
-    const lines = [];
-    if (setting("showKeys")) lines.push(el("div", { className: "potato-keys" }, `≈ ${keys.toFixed(2)} keys`));
-    if (setting("showFees")) lines.push(el("div", { className: "potato-keys-fees", title: "What the seller receives, in keys (13% Steam fee)" }, `≈ ${(keys * 0.87).toFixed(2)} keys after fees`));
-    if (setting("showRef")) lines.push(el("div", { className: "potato-keys-ref" }, `≈ ${priceParts(refToKeysAndRef(keys * refPerKey, refPerKey)).join(" ")}`));
-    return lines.length ? el("div", { className: "potato-market-price", title: `Key = ${keyPrice} (${setting("keyPrice") ? "your setting" : "Steam market lowest"})` }, ...lines) : null;
+    const afterFees = formatInKeys(keys * 0.87);
+    const node = el("div", {
+        className: "potato-market-price",
+        title: `Key = ${keyPrice} (${setting("keyPrice") ? "your setting" : "Steam market lowest"}), ${refPerKey} ref\nSeller gets ${afterFees.slice(1)} after Steam's 13% fee`,
+    }, el("div", { className: "potato-keys" }, formatInKeys(keys)));
+    if (setting("showFees")) node.append(el("div", { className: "potato-keys-fees" }, `${afterFees} after fees`));
+    return node;
 }
 
 // ---------- buttons ----------
@@ -131,6 +139,28 @@ function placeRow(row, node) {
     else side.prepend(node);
 }
 
+// Puts the "~keys" line right above the card's price: inside the price's own row, which wraps
+// so our line gets a line of its own.
+function placePrice(row, node) {
+    const leaves = [...row.querySelectorAll("span, div")].filter(e => !e.children.length && !e.closest(".potato-market-row") && e.textContent.trim());
+    const price = leaves.findLast(e => MONEY.test(e.textContent));
+    const host = price?.parentElement;
+    if (!host) return false;
+    host.classList.add("potato-price-host");
+    price.before(node);
+    // The price row is right-aligned with the Buy button after the price: pad our line by what
+    // follows the price, so it ends exactly above the price.
+    const style = getComputedStyle(host);
+    if (/end|right/.test(style.justifyContent)) {
+        const gap = parseFloat(style.columnGap) || 0;
+        let after = 0;
+        for (let e = price.nextElementSibling; e; e = e.nextElementSibling) after += e.getBoundingClientRect().width + gap;
+        node.style.textAlign = "right";
+        node.style.paddingRight = `${after}px`;
+    }
+    return true;
+}
+
 function rowElement(...children) {
     const stop = event => event.stopPropagation();
     return el("div", { className: "potato-market-row", onclick: event => { if (!event.target.closest("a")) event.preventDefault(); stop(event); } }, ...children);
@@ -139,7 +169,7 @@ function rowElement(...children) {
 function decorateListingRows(item, marketName) {
     // Steam re-renders the cards (e.g. on grid/list switch), so check for our row, not a marker.
     for (const row of document.querySelectorAll('a[href*="detail="]')) {
-        if (row.querySelector(".potato-market-row")) continue;
+        if (row.querySelector(".potato-market-row") && row.querySelector(".potato-market-price")) continue;
         const listingId = new URL(row.getAttribute("href"), location.href).searchParams.get("detail");
         const listing = getListing(listingId);
         if (!listing) continue; // data arrives with the page's next fetch; onListings re-runs this
@@ -147,31 +177,34 @@ function decorateListingRows(item, marketName) {
         const effectName = effectFromDescriptions(lines);
         const rowItem = effectName ? { ...item, effectName, effectId: effectIdByName(effectName) } : item;
 
+        if (!row.querySelector(".potato-market-price")) {
+            const price = keyConversion(buyerPrice(listing));
+            if (price) placePrice(row, price);
+        }
+        if (row.querySelector(".potato-market-row")) continue;
         const tags = [];
         if (setting("showLinks")) tags.push(...linkButtons(rowItem));
         if (effectName) tags.push(el("span", { className: "potato-market-tag is-effect" }, effectName));
         if (setting("showKillstreak")) tags.push(...killstreakTags(lines, marketName));
-        const price = keyConversion(buyerPrice(listing));
-        if (tags.length || price) placeRow(row, rowElement(...tags, price));
+        if (tags.length) placeRow(row, rowElement(...tags));
     }
 }
 
-function findMainColumn() {
+// The market's sections are full-width bands with a centered column inside. The panel goes at the
+// top of the price chart's column, so it lines up with the rest of the page.
+function findPanelHost() {
     const chart = document.querySelector(".recharts-wrapper");
-    const row = document.querySelector('a[href*="detail="]');
-    if (chart && row) {
-        const ancestors = new Set();
-        for (let e = chart; e; e = e.parentElement) ancestors.add(e);
-        for (let e = row; e; e = e.parentElement) if (ancestors.has(e)) return e;
+    for (let e = chart; e?.parentElement && e.parentElement !== document.body; e = e.parentElement) {
+        const width = e.getBoundingClientRect().width;
+        const parentWidth = e.parentElement.getBoundingClientRect().width;
+        if (width > 0 && parentWidth - width > 100) return e;
     }
-    let e = chart;
-    while (e?.parentElement && e.parentElement.children.length < 2) e = e.parentElement;
-    return e?.parentElement ?? null;
+    return null;
 }
 
 async function renderItemPanel(item, sku, marketName) {
     if (document.getElementById("potato-market-panel")) return;
-    const main = findMainColumn();
+    const main = findPanelHost();
     if (!main) return;
     const panel = el("div", { id: "potato-market-panel", className: "potato-market-panel" },
         el("div", { className: "potato-market-label" }, "\u{1F954} ", marketName));
@@ -214,14 +247,14 @@ async function listingPage(marketName, serverData) {
 function searchPage() {
     return () => {
         for (const row of document.querySelectorAll('a[href*="/market/listings/440/"]')) {
-            if (row.querySelector(".potato-market-row")) continue;
-            const name = decodeURIComponent(new URL(row.href).pathname.split("/").pop());
-            const item = parseFullName(name);
-            const card = row.firstElementChild ?? row;
-            const priceText = (card.textContent.match(MONEY) ?? [])[0];
-            const tags = setting("showLinks") ? linkButtons(item) : [];
-            const price = priceText ? keyConversion(parseMoney(priceText)) : null;
-            if (tags.length || price) placeRow(row, rowElement(...tags, price));
+            if (!row.querySelector(".potato-market-price")) {
+                const priceText = ((row.firstElementChild ?? row).textContent.match(MONEY) ?? [])[0];
+                const price = priceText ? keyConversion(parseMoney(priceText)) : null;
+                if (price) placePrice(row, price);
+            }
+            if (row.querySelector(".potato-market-row") || !setting("showLinks")) continue;
+            const item = parseFullName(decodeURIComponent(new URL(row.href).pathname.split("/").pop()));
+            placeRow(row, rowElement(...linkButtons(item)));
         }
     };
 }

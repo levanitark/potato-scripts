@@ -28,7 +28,8 @@ async function main() {
 
     run("collection", () => {
         const badge = collectionBadge(collectionInfo(item));
-        if (badge) document.querySelector(".stats-header-title")?.after(badge);
+        // Inside the title block, so it sits under the item name.
+        if (badge) document.querySelector(".stats-header-title")?.append(badge);
     });
     run("site links", () => renderSiteLinks(item));
     run("picker", () => renderPicker(item, element.dataset));

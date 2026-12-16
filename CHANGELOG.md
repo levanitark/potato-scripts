@@ -2,6 +2,29 @@
 
 Each script has its own version (shown in Tampermonkey). Entries are grouped by date.
 
+## 2026-12-16 — after the first live tests
+
+### Backpack.tf Classifieds 1.1.0
+- Steam Community Market button when backpack.tf doesn't show its own, with Steam's lowest price
+  and recent sales, or "none listed".
+- Collection & grade moved under the item name and made readable on the white header.
+
+### STN.tf Classifieds 1.1.0
+- New layout in the style of STN+: "View on" buttons for every site, Steam Market / wishlist /
+  repricing / bot inventory buttons, STN's sell and buy orders with Buy / Sell strips, then
+  backpack.tf's best orders, sellers total and buy order stability.
+- Fixed: backpack.tf buy orders for painted items, items with Strange parts or spells, and
+  killstreak or festivized versions no longer count as the item's buy price.
+
+### Steam Compact Trade/History 1.1.0
+- Also groups identical items on trade offers pages: incoming, sent, and their history.
+
+### Steam Market Helper 1.1.1
+- The item panel sits in the page's centered column, above the price chart.
+- The price estimate sits right above each listing's price: `~12.40 keys`, or `~4.22 ref` under
+  1 key.
+- Fixed: listings loaded while scrolling got no estimate, buttons or tags.
+
 ## 2026-12-16 — first release
 
 ### Added

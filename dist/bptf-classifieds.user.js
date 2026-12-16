@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         = Potato = Backpack.tf Classifieds
 // @namespace    https://github.com/levanitark/potato-scripts
-// @version      1.0.0
-// @description  backpack.tf item pages: links to Marketplace.tf, STN.tf, Mannco, Gladiator, Next snapshots and Archivist for every item, its collection and grade, and an effect & quality picker.
+// @version      1.1.0
+// @description  backpack.tf item pages: links to the Steam Market, Marketplace.tf, STN.tf, Mannco, Gladiator, Next snapshots and Archivist for every item, its collection and grade, and an effect & quality picker.
 // @author       Potato
 // @homepageURL  https://github.com/levanitark/potato-scripts#bptf-classifieds
 // @supportURL   https://github.com/levanitark/potato-scripts/issues
@@ -12,8 +12,10 @@
 // @license      MIT
 // @match        *://backpack.tf/stats/*
 // @match        *://www.backpack.tf/stats/*
+// @connect      steamcommunity.com
 // @grant        GM_getValue
 // @grant        GM_setValue
+// @grant        GM_xmlhttpRequest
 // @grant        GM_registerMenuCommand
 // @run-at       document-end
 // @noframes
@@ -38,8 +40,12 @@
     const node = document.createElement(tag);
     for (const [key, value] of Object.entries(props ?? {})) {
       if (value == null || value === false) continue;
-      if (key === "style" && typeof value === "object") Object.assign(node.style, value);
-      else if (key === "dataset") Object.assign(node.dataset, value);
+      if (key === "style" && typeof value === "object") {
+        for (const [prop, v] of Object.entries(value)) {
+          if (prop.startsWith("--")) node.style.setProperty(prop, v);
+          else node.style[prop] = v;
+        }
+      } else if (key === "dataset") Object.assign(node.dataset, value);
       else if (key.startsWith("on") && typeof value === "function") node.addEventListener(key.slice(2), value);
       else if (key in node && key !== "list") node[key] = value;
       else node.setAttribute(key, value === true ? "" : value);
@@ -329,7 +335,7 @@
       "div",
       { className: "potato-collection", title: "Collection and grade (Potato)" },
       info.collection && el("span", { className: "potato-collection-name" }, "📦 ", info.collection),
-      info.grade && el("span", { className: "potato-grade", style: { color: info.gradeColor } }, `${info.grade} Grade`)
+      info.grade && el("span", { className: "potato-grade", style: { color: info.gradeColor, "--potato-grade-color": info.gradeColor } }, `${info.grade} Grade`)
     );
   }
 
@@ -426,15 +432,53 @@
     }
   };
 
+  // shared/gm.js
+  function gmRequest(url, { method = "GET", headers, data, timeout = 15e3, responseType } = {}) {
+    return new Promise((resolve, reject) => {
+      GM_xmlhttpRequest({
+        method,
+        url,
+        headers,
+        data,
+        timeout,
+        responseType,
+        onload: (res) => {
+          if (res.status >= 200 && res.status < 300) resolve(res);
+          else reject(new Error(`HTTP ${res.status} for ${url}`));
+        },
+        onerror: () => reject(new Error(`Request failed: ${url}`)),
+        ontimeout: () => reject(new Error(`Request timed out: ${url}`))
+      });
+    });
+  }
+  async function gmJson(url, options) {
+    const res = await gmRequest(url, options);
+    return typeof res.response === "object" && res.response !== null && options?.responseType === "json" ? res.response : JSON.parse(res.responseText);
+  }
+  async function cached(key, ttlMs, load) {
+    const entry = GM_getValue(key, null);
+    if (entry && Date.now() - entry.at < ttlMs) return entry.value;
+    try {
+      const value = await load();
+      GM_setValue(key, { at: Date.now(), value });
+      return value;
+    } catch (err) {
+      if (entry) return entry.value;
+      throw err;
+    }
+  }
+
   // scripts/bptf-classifieds/src/site-links-panel.js
-  var SITE_KEYS = ["marketplace", "stn", "mannco", "gladiator", "snapshots", "archivist"];
+  var SITE_KEYS = ["scm", "marketplace", "stn", "mannco", "gladiator", "snapshots", "archivist"];
+  var NATIVE_BOX_TITLES = { scm: "Steam Community Market", marketplace: "Marketplace.tf" };
   var HIDDEN_KEY = "hidden_sites";
   var CONTAINER_ID = "potato-site-links";
   function hiddenSites() {
     return new Set(GM_getValue(HIDDEN_KEY, []));
   }
-  function hasNativeBox(siteName) {
-    return [...document.querySelectorAll(".price-boxes > .price-box")].some((box) => `${box.title} ${box.dataset.originalTitle ?? ""}`.includes(siteName));
+  function hasNativeBox(key) {
+    const title = NATIVE_BOX_TITLES[key];
+    return Boolean(title) && [...document.querySelectorAll(".price-boxes > .price-box:not(.potato-site-link)")].some((box) => `${box.title} ${box.dataset.originalTitle ?? ""}`.includes(title));
   }
   function siteButton({ name, icon }, url) {
     return el(
@@ -445,18 +489,43 @@
         "div",
         { className: "text" },
         el("div", { className: "value potato-site-caption" }, "View on"),
-        el("div", { className: "subtitle potato-site-name" }, name.replace(/\.(store|tf)$/, ""))
+        el("div", { className: "subtitle potato-site-name" }, name.replace(/\.(store|tf)$/, "").replace(/^Steam /, ""))
       )
     );
+  }
+  async function fillSteamPrice(button, url) {
+    const name = decodeURIComponent(url.split("/").pop());
+    const caption = button.querySelector(".potato-site-caption");
+    const subtitle = button.querySelector(".potato-site-name");
+    try {
+      const data = await cached(`scm_price_${name}`, 60 * 60 * 1e3, async () => {
+        const res = await gmJson(`https://steamcommunity.com/market/priceoverview/?appid=440&currency=1&market_hash_name=${encodeURIComponent(name)}`);
+        if (res?.success !== true) throw new Error("Steam price not available (rate limited?)");
+        return res;
+      });
+      if (data?.lowest_price || data?.median_price) {
+        caption.textContent = data.volume ? `${data.volume} sold recently` : "no recent sales";
+        subtitle.textContent = data.lowest_price ?? data.median_price;
+        button.title = `Steam Community Market: lowest ${data.lowest_price ?? "-"}, median ${data.median_price ?? "-"}`;
+      } else {
+        caption.textContent = "none listed";
+        button.classList.add("is-empty");
+        button.title = "Nothing listed or sold on the Steam Community Market right now";
+      }
+    } catch {
+    }
   }
   function renderSiteLinks(item) {
     const priceBoxes = document.querySelector(".price-boxes");
     if (!priceBoxes) return;
     document.getElementById(CONTAINER_ID)?.remove();
     const hidden = hiddenSites();
-    const buttons = SITE_KEYS.filter((key) => !hidden.has(key)).filter((key) => !(key === "marketplace" && hasNativeBox("Marketplace"))).map((key) => {
+    const buttons = SITE_KEYS.filter((key) => !hidden.has(key)).filter((key) => !hasNativeBox(key)).map((key) => {
       const url = SITES[key].url(item);
-      return url && siteButton(SITES[key], url);
+      if (!url) return null;
+      const button = siteButton(SITES[key], url);
+      if (key === "scm") fillSteamPrice(button, url);
+      return button;
     }).filter(Boolean);
     const settings = el(
       "button",
@@ -615,7 +684,7 @@
   }
 
   // scripts/bptf-classifieds/src/style.css
-  var style_default = "/* Site buttons: same look as backpack.tf's .price-box, in their own row. */\n.potato-site-links {\n    display: flex;\n    flex-wrap: wrap;\n    gap: 4px;\n    width: 100%;\n    margin-top: 4px;\n}\n.potato-site-links .price-box {\n    margin: 0 !important;\n}\n.potato-site-link .icon img {\n    width: 28px;\n    height: 28px;\n    border-radius: 5px;\n    object-fit: contain;\n}\n.potato-site-caption {\n    font-size: 10px !important;\n    color: #54748b !important;\n}\n.potato-site-name {\n    font-size: 15px !important;\n    color: #555 !important;\n}\n.potato-site-settings {\n    border: 0;\n    background: transparent;\n    color: #888;\n    min-width: 0 !important;\n    padding: 0 8px !important;\n}\n.potato-site-settings-panel {\n    position: fixed;\n    top: 80px;\n    right: 20px;\n    z-index: 10000;\n    display: flex;\n    flex-direction: column;\n    gap: 4px;\n    padding: 10px 14px;\n    background: #fff;\n    color: #333;\n    border-radius: 4px;\n    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);\n}\n.potato-site-settings-panel label {\n    font-weight: normal;\n    margin: 0;\n}\n.potato-panel-title {\n    font-weight: bold;\n    margin-bottom: 4px;\n}\n\n/* Effect & quality picker */\n.potato-picker {\n    display: flex;\n    flex-wrap: wrap;\n    align-items: center;\n    gap: 6px;\n    margin: 8px 0 4px;\n}\n.potato-picker select.form-control,\n.potato-picker input.form-control {\n    width: auto;\n    display: inline-block;\n}\n.potato-picker-label {\n    font-weight: bold;\n}\n.potato-picker-check {\n    font-weight: normal;\n    margin: 0;\n    white-space: nowrap;\n}\n.potato-effect-picker {\n    position: relative;\n    flex: 1 1 220px;\n}\n.potato-effect-search {\n    width: 100% !important;\n}\n.potato-effect-list {\n    position: absolute;\n    z-index: 1000;\n    top: 100%;\n    left: 0;\n    right: 0;\n    max-height: 360px;\n    overflow-y: auto;\n    display: grid;\n    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));\n    gap: 2px;\n    padding: 4px;\n    background: #fff;\n    border: 1px solid #ccc;\n    border-radius: 3px;\n    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);\n}\n.potato-effect-list[hidden] {\n    display: none;\n}\n.potato-effect {\n    display: flex;\n    align-items: center;\n    gap: 6px;\n    padding: 2px 4px;\n    border-radius: 3px;\n    color: #666;\n    font-size: 12px;\n    text-decoration: none !important;\n}\n.potato-effect:hover {\n    background: #eef3f7;\n}\n.potato-effect img {\n    width: 32px;\n    height: 32px;\n    background: #8650ac;\n    border-radius: 3px;\n}\n.potato-effect.is-listed {\n    color: #8650ac;\n    font-weight: bold;\n}\n.potato-effect.is-current {\n    outline: 2px solid #8650ac;\n}\n.potato-effect-empty {\n    padding: 6px;\n    color: #999;\n}\n";
+  var style_default = "/* Site buttons: same look as backpack.tf's .price-box, in their own row. */\r\n.potato-site-links {\r\n    display: flex;\r\n    flex-wrap: wrap;\r\n    gap: 4px;\r\n    width: 100%;\r\n    margin-top: 4px;\r\n}\r\n.potato-site-links .price-box {\r\n    margin: 0 !important;\r\n}\r\n.potato-site-link .icon img {\r\n    width: 28px;\r\n    height: 28px;\r\n    border-radius: 5px;\r\n    object-fit: contain;\r\n}\r\n.potato-site-caption {\r\n    font-size: 10px !important;\r\n    color: #54748b !important;\r\n}\r\n.potato-site-name {\r\n    font-size: 15px !important;\r\n    color: #555 !important;\r\n}\r\n.potato-site-settings {\r\n    border: 0;\r\n    background: transparent;\r\n    color: #888;\r\n    min-width: 0 !important;\r\n    padding: 0 8px !important;\r\n}\r\n.potato-site-settings-panel {\r\n    position: fixed;\r\n    top: 80px;\r\n    right: 20px;\r\n    z-index: 10000;\r\n    display: flex;\r\n    flex-direction: column;\r\n    gap: 4px;\r\n    padding: 10px 14px;\r\n    background: #fff;\r\n    color: #333;\r\n    border-radius: 4px;\r\n    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);\r\n}\r\n.potato-site-settings-panel label {\r\n    font-weight: normal;\r\n    margin: 0;\r\n}\r\n.potato-panel-title {\r\n    font-weight: bold;\r\n    margin-bottom: 4px;\r\n}\r\n\r\n/* Effect & quality picker */\r\n.potato-picker {\r\n    display: flex;\r\n    flex-wrap: wrap;\r\n    align-items: center;\r\n    gap: 6px;\r\n    margin: 8px 0 4px;\r\n}\r\n.potato-picker select.form-control,\r\n.potato-picker input.form-control {\r\n    width: auto;\r\n    display: inline-block;\r\n}\r\n.potato-picker-label {\r\n    font-weight: bold;\r\n}\r\n.potato-picker-check {\r\n    font-weight: normal;\r\n    margin: 0;\r\n    white-space: nowrap;\r\n}\r\n.potato-effect-picker {\r\n    position: relative;\r\n    flex: 1 1 220px;\r\n}\r\n.potato-effect-search {\r\n    width: 100% !important;\r\n}\r\n.potato-effect-list {\r\n    position: absolute;\r\n    z-index: 1000;\r\n    top: 100%;\r\n    left: 0;\r\n    right: 0;\r\n    max-height: 360px;\r\n    overflow-y: auto;\r\n    display: grid;\r\n    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));\r\n    gap: 2px;\r\n    padding: 4px;\r\n    background: #fff;\r\n    border: 1px solid #ccc;\r\n    border-radius: 3px;\r\n    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);\r\n}\r\n.potato-effect-list[hidden] {\r\n    display: none;\r\n}\r\n.potato-effect {\r\n    display: flex;\r\n    align-items: center;\r\n    gap: 6px;\r\n    padding: 2px 4px;\r\n    border-radius: 3px;\r\n    color: #666;\r\n    font-size: 12px;\r\n    text-decoration: none !important;\r\n}\r\n.potato-effect:hover {\r\n    background: #eef3f7;\r\n}\r\n.potato-effect img {\r\n    width: 32px;\r\n    height: 32px;\r\n    background: #8650ac;\r\n    border-radius: 3px;\r\n}\r\n.potato-effect.is-listed {\r\n    color: #8650ac;\r\n    font-weight: bold;\r\n}\r\n.potato-effect.is-current {\r\n    outline: 2px solid #8650ac;\r\n}\r\n.potato-effect-empty {\r\n    padding: 6px;\r\n    color: #999;\r\n}\r\n\r\n/* Collection & grade under the item name, readable on backpack.tf's white header. */\r\n.stats-header-title .potato-collection {\r\n    margin-top: 6px;\r\n    font-size: 13px;\r\n    line-height: 1.5;\r\n}\r\n.stats-header-title .potato-collection .potato-collection-name {\r\n    color: #333;\r\n    font-weight: 600;\r\n}\r\n.stats-header-title .potato-collection .potato-grade {\r\n    color: #fff !important;\r\n    background: var(--potato-grade-color);\r\n    border: 0;\r\n    padding: 1px 8px;\r\n    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);\r\n}\r\n\r\n.potato-site-link.is-empty {\r\n    opacity: 0.6;\r\n}\r\n";
 
   // scripts/bptf-classifieds/src/main.js
   async function main() {
@@ -633,7 +702,7 @@
     };
     run("collection", () => {
       const badge = collectionBadge(collectionInfo(item));
-      if (badge) document.querySelector(".stats-header-title")?.after(badge);
+      if (badge) document.querySelector(".stats-header-title")?.append(badge);
     });
     run("site links", () => renderSiteLinks(item));
     run("picker", () => renderPicker(item, element.dataset));

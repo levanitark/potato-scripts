@@ -30,21 +30,25 @@
 .potato-market-tag.is-effect { background: rgba(134, 80, 172, 0.35); color: #e3c8ff !important; cursor: default; }
 .potato-market-tag.is-info { background: rgba(255, 255, 255, 0.08); color: #c6d4df !important; cursor: default; }
 .potato-market-tag.is-gold { background: rgba(255, 215, 0, 0.18); color: #ffd700 !important; }
-.potato-market-price {
-    margin-left: auto;
-    text-align: right;
-    font-size: 11px;
-    line-height: 14px;
+/* "~keys" above the card's price: the price row wraps and our line takes a line of its own. */
+.potato-price-host {
+    flex-wrap: wrap;
 }
-.potato-keys { color: #ffd700; font-weight: bold; }
-.potato-keys-fees, .potato-keys-ref { color: #8f98a0; }
+.potato-price-host > .potato-market-price {
+    flex-basis: 100%;
+    order: -1;
+    font-size: 12px;
+    line-height: 15px;
+}
+.potato-keys { color: #66c0f4; }
+.potato-keys-fees { color: #8f98a0; font-size: 11px; }
 
 .potato-market-panel {
     display: flex;
     flex-direction: column;
     gap: 6px;
     padding: 10px 12px;
-    margin-bottom: 12px;
+    margin: 0 0 16px;
     border-radius: 4px;
     background: rgba(0, 0, 0, 0.25);
     color: #c6d4df;

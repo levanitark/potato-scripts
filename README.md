@@ -47,12 +47,12 @@
 | Script | What it does | Install |
 |---|---|---|
 | **= Potato = Backpack.tf One-Click Offer** | A button on backpack.tf listings that builds and sends the trade offer for you, with change and the right items. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/bptf-one-click-offer.user.js) |
-| **= Potato = Backpack.tf Classifieds** | On every backpack.tf item page: buttons to Marketplace.tf, STN.tf, Mannco.store, Gladiator.tf, Next snapshots and Archivist; the item's collection and grade; an effect & quality picker. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/bptf-classifieds.user.js) |
+| **= Potato = Backpack.tf Classifieds** | On every backpack.tf item page: buttons to the Steam Market, Marketplace.tf, STN.tf, Mannco.store, Gladiator.tf, Next snapshots and Archivist; the item's collection and grade; an effect & quality picker. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/bptf-classifieds.user.js) |
 | **= Potato = Backpack.tf Full Price Tags** | Shows the real listing price (`20 keys` / `30 ref`) on item images instead of the rounded `20.46 keys`. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/bptf-full-price-tags.user.js) |
-| **= Potato = STN.tf Classifieds** | On STN.tf item pages: backpack.tf's best buy and sell orders next to STN's prices, buyer stability, collection & grade, an effect switcher and links to every other site. On bot pages: links on each item. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/stn-classifieds.user.js) |
+| **= Potato = STN.tf Classifieds** | STN+ for every item: "View on" buttons for every site, STN's and backpack.tf's best buy and sell orders, sellers and buyer stability, collection & grade, an effect switcher. On bot pages: links on each item. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/stn-classifieds.user.js) |
 | **= Potato = Steam Market Helper** | On Steam's new Community Market: site buttons, unusual effect, killstreak sheen and killstreaker, Fabricator parts and the price in keys on every listing; PriceDB buttons and a quick navigator. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/steam-market-helper.user.js) |
 | **= Potato = Steam TF2 Trade Offer Enhancer** | Better TF2 trade offers: both sides' keys and metal, quick add/clear items, offer summaries, effect icons and borders. Also adds totals and helpers on backpack.tf. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/steam-trade-offer-enhancer.user.js) |
-| **= Potato = Steam Compact Trade/History** | Collapses identical items in Steam trade history and inventory history into one entry with a count (`57 × Refined Metal`). | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/steam-compact-history.user.js) |
+| **= Potato = Steam Compact Trade/History** | Collapses identical items into one entry with a count (`57 × Refined Metal`) in Steam trade history, inventory history and your trade offers (incoming, sent, and their history). | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/steam-compact-history.user.js) |
 
 Each script is independent: install only the ones you want. Every script updates itself through
 Tampermonkey.
@@ -70,13 +70,14 @@ trade offers but also runs on backpack.tf.
 | STN.tf Classifieds | | | | | | | ✅ item & bot pages |
 | Steam Market Helper | | | | | | ✅ listings & search | |
 | Trade Offer Enhancer | ✅ profiles, stats, classifieds | | ✅ all offer pages | ✅ | | | |
-| Compact Trade/History | | | | | ✅ | | |
+| Compact Trade/History | | | ✅ offers lists | | ✅ | | |
 
 Scripts that load data from other sites ask Tampermonkey for permission the first time
 (`@connect`):
 
 | Script | Talks to |
 |---|---|
+| Backpack.tf Classifieds | steamcommunity.com (Steam Market price) |
 | STN.tf Classifieds | backpack.tf, pricedb.io, schema.autobot.tf |
 | Steam Market Helper | pricedb.io, backpack.tf, schema.autobot.tf |
 
@@ -173,14 +174,20 @@ skins, tools, Unusuals or not.
 
 ### Features
 
-- **Site buttons** next to backpack.tf's own price boxes: Marketplace.tf, STN.tf, Mannco.store,
-  Gladiator.tf, Next snapshots and Archivist.tf. Each opens the same item, with the same quality,
-  effect, killstreak, australium and craftability. A site with no page for that kind of item gets
-  no button. If backpack.tf already shows a Marketplace.tf box, no second one is added.
+- **Site buttons** next to backpack.tf's own price boxes: Steam Community Market, Marketplace.tf,
+  STN.tf, Mannco.store, Gladiator.tf, Next snapshots and Archivist.tf. Each opens the same item,
+  with the same quality, effect, killstreak, australium and craftability. A site with no page for
+  that kind of item gets no button.
+- **Steam Market button when backpack.tf has none:** backpack.tf often leaves out its Steam
+  Community Market box (common on Unique items). Then this script adds one with Steam's lowest
+  price and recent sales, or "none listed" (faded) when nothing is on the market. The price is
+  cached for an hour. When backpack.tf shows its own Steam or Marketplace.tf box, no second one is
+  added.
 - **Choose your buttons:** the ⚙ button (or Tampermonkey menu → **Choose site buttons**) hides
   the sites you don't use.
-- **Collection and grade** under the item name, in the grade's color, for example
-  `📦 Gun Mettle Collection · Mercenary Grade`.
+- **Collection and grade** under the item name, for example
+  `📦 Winter 2016 Cosmetics Collection` with a `Commando Grade` pill in the grade's color. Unusuals
+  unboxed from a case keep their grade, so they show it too. Items from no collection show nothing.
 - **Effect & quality picker** under the item header:
   - quality list, a Strange checkbox and Craftable / Non-Craftable;
   - a searchable grid of every Unusual effect for that kind of item (hat, weapon or taunt effects),
@@ -237,25 +244,30 @@ and item info as Backpack.tf Classifieds.
 
 ### Item pages
 
-- **backpack.tf orders next to STN's prices:** best sell order, best buy order and how many sellers,
-  in a table with STN's buy and sell prices, so you see at once where the better deal is.
-- **Buyer stability:** how close the top backpack.tf buy orders are to each other. Buy orders with
-  expensive parts or paints are skipped, because they would skew the result.
-- **Marketplace.tf price in keys** (Marketplace shows dollars).
-- **Effect switcher** for Unusuals: jump to the same hat with another effect.
-- **Collection and grade** under the item name.
-- **Buttons** to backpack.tf stats, backpack.tf classifieds, Marketplace.tf, Mannco.store,
-  Gladiator.tf, Next snapshots, Archivist.tf and the Steam Market.
-- backpack.tf data is cached for 30 minutes per item; the table shows how old it is.
+Laid out like STN+, for every item:
 
-> 📸 **Screenshot:** an STN item page with the STN vs backpack.tf orders table, stability and sellers pills → save as `docs/images/stn-classifieds/orders-table.png`
+- **View on** buttons: Backpack.tf, backpack.tf Classifieds, Marketplace.tf, Mannco.store,
+  Gladiator.tf, Next snapshots and Archivist.tf, all for the same item (quality, effect,
+  killstreak, australium, craftability).
+- Square buttons: Steam Community Market, add to / remove from wishlist, request repricing, and the
+  bot inventory that has the item.
+- **Sell orders / Buy orders:** STN's prices, how many are in stock, and **Buy** / **Sell** strips
+  that do the same as STN's own buttons. Greyed out when STN isn't buying or selling.
+- **Backpack.tf:** the best sell and buy order. A Marketplace.tf seller shows in dollars, with the
+  price in keys under it.
+- **Sellers total** and **buy order stability** (how close the top 3 backpack.tf buy orders are).
+  Buy orders for painted items, items with Strange parts or spells, and killstreak or festivized
+  versions of a plain item are left out, because they pay more than the item itself is worth.
+- **Collection and grade** and, for Unusuals, an **effect switcher** under the item name.
+- backpack.tf data is cached for 30 minutes per item; "🔄 N min" shows how old it is.
+
+If you have the original STN+ installed, remove it: both would rebuild the same part of the page.
+
+> 📸 **Screenshot:** an STN item page with the View on buttons, Sell/Buy orders, Backpack.tf orders and the sellers / stability pills → save as `docs/images/stn-classifieds/orders-table.png`
 <!-- ![STN vs backpack.tf orders](docs/images/stn-classifieds/orders-table.png) -->
 
-> 📸 **Screenshot:** the buttons panel and collection & grade line on an STN item page → save as `docs/images/stn-classifieds/links-collection.png`
+> 📸 **Screenshot:** an Unusual on STN with the collection & grade line and the effect switcher → save as `docs/images/stn-classifieds/links-collection.png`
 <!-- ![Links and collection](docs/images/stn-classifieds/links-collection.png) -->
-
-> 📸 **Screenshot:** the effect switcher open on an Unusual hat → save as `docs/images/stn-classifieds/effect-switcher.png`
-<!-- ![Effect switcher](docs/images/stn-classifieds/effect-switcher.png) -->
 
 ### Bot pages
 
@@ -287,8 +299,8 @@ replaced the market.
 - **Unusual effect** name.
 - **Killstreak sheen** (with its color) and **killstreaker** (Fire Horns and Tornado highlighted).
 - **Fabricators:** how many parts were already added (`-12 B -2 P`), highlighted when it's a lot.
-- **Price in keys:** `≈ 12.40 keys`, and `≈ 10.79 keys after fees` (what the seller gets after
-  Steam's 13%). Optionally `≈ keys + ref`.
+- **Price in keys** right above the listing's price: `~12.40 keys`, or `~4.22 ref` when it's
+  under 1 key. Hover it to see what the seller gets after Steam's 13% fee.
 
 ### On the item
 
@@ -302,7 +314,7 @@ replaced the market.
 
 ### On search results
 
-- Site buttons and the price in keys on each result.
+- Site buttons, and the price in keys (or ref) above each result's price.
 
 > 📸 **Screenshot:** a listing page (grid view) of an Unusual hat with the site buttons, effect and keys price on each card → save as `docs/images/steam-market-helper/listings-grid.png`
 <!-- ![Listings in grid view](docs/images/steam-market-helper/listings-grid.png) -->
@@ -316,7 +328,7 @@ replaced the market.
 > 📸 **Screenshot:** a Kit Fabricator's listings showing the prefilled-parts tag → save as `docs/images/steam-market-helper/fabricator.png`
 <!-- ![Fabricator parts](docs/images/steam-market-helper/fabricator.png) -->
 
-> 📸 **Screenshot:** the item panel above the price chart: PriceDB / Naked / War Paint / Kit stats buttons, collection & grade and the quick navigator → save as `docs/images/steam-market-helper/item-panel.png`
+> 📸 **Screenshot:** the item panel at the top of the price chart section: PriceDB / Naked / War Paint / Kit stats buttons, collection & grade and the quick navigator → save as `docs/images/steam-market-helper/item-panel.png`
 <!-- ![Item panel and navigator](docs/images/steam-market-helper/item-panel.png) -->
 
 > 📸 **Screenshot:** search results with site buttons and keys prices → save as `docs/images/steam-market-helper/search.png`
@@ -330,7 +342,7 @@ The ⚙ button at the bottom right of the market (or Tampermonkey menu → **Mar
 |---|---|
 | Key price in your wallet currency | Empty = the Steam market's current lowest key price, refreshed every 3 hours |
 | Ref per key | Empty = the key price from pricedb.io |
-| Show ≈ keys / after fees / keys + ref | on / on / off |
+| ~keys above prices / also after fees / keys + ref instead of decimal keys | on / off / off |
 | Site buttons on each listing | on |
 | Killstreak / Fabricator tags | on |
 | PriceDB buttons | on |
@@ -387,16 +399,28 @@ and does nothing on the new one. Use [Steam Market Helper](#steam-market-helper)
 ## 🥔 Steam Compact Trade/History
 
 Steam lists every item of a trade separately, so a trade for 57 refined metal fills the screen.
-This script groups identical items into one entry with a count.
+This script groups identical items into one entry with a count. Items that share a name but differ
+(Unusual effects, paints, Strange parts) stay separate.
 
-**Runs on:** your Steam trade history (`/tradehistory`) and inventory history
-(`/inventoryhistory`), including rows added with **Load More**.
+**Runs on:**
+
+- your trade history (`/tradehistory`) and inventory history (`/inventoryhistory`), including rows
+  added with **Load More**: `57 × Refined Metal`;
+- your trade offers: incoming (`/tradeoffers/`), sent (`/tradeoffers/sent/`), and the history of
+  both (`?history=1`): one tile per item with a blue count badge. Hovering a tile still shows the
+  item.
+
+Trade Offer Enhancer groups the trade offer lists the same way; with both installed, whichever runs
+first does it.
 
 > 📸 **Screenshot:** trade history before and after grouping → save as `docs/images/steam-compact-history/trade-history.png`
 <!-- ![Trade history grouped](docs/images/steam-compact-history/trade-history.png) -->
 
 > 📸 **Screenshot:** inventory history with grouped items → save as `docs/images/steam-compact-history/inventory-history.png`
 <!-- ![Inventory history grouped](docs/images/steam-compact-history/inventory-history.png) -->
+
+> 📸 **Screenshot:** incoming offer history with count badges on the tiles → save as `docs/images/steam-compact-history/trade-offers.png`
+<!-- ![Trade offers grouped](docs/images/steam-compact-history/trade-offers.png) -->
 
 ---
 
@@ -419,7 +443,6 @@ README (and delete the `📸` line above it).
 - [ ] `docs/images/bptf-full-price-tags/before-after.png`
 - [ ] `docs/images/stn-classifieds/orders-table.png`
 - [ ] `docs/images/stn-classifieds/links-collection.png`
-- [ ] `docs/images/stn-classifieds/effect-switcher.png`
 - [ ] `docs/images/stn-classifieds/bot-tooltip.png`
 - [ ] `docs/images/steam-market-helper/listings-grid.png`
 - [ ] `docs/images/steam-market-helper/listings-list.png`
@@ -434,6 +457,7 @@ README (and delete the `📸` line above it).
 - [ ] `docs/images/steam-trade-offer-enhancer/bptf-profile.png`
 - [ ] `docs/images/steam-compact-history/trade-history.png`
 - [ ] `docs/images/steam-compact-history/inventory-history.png`
+- [ ] `docs/images/steam-compact-history/trade-offers.png`
 
 Tip: hide your API keys, Steam ID and wallet balance before taking a screenshot.
 

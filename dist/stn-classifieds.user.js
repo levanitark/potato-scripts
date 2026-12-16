@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         = Potato = STN.tf Classifieds
 // @namespace    https://github.com/levanitark/potato-scripts
-// @version      1.0.0
+// @version      1.1.0
 // @description  STN.tf item pages: backpack.tf orders next to STN's prices, buyer stability, collection and grade, an effect switcher and links to every other site. Bot pages: backpack.tf and Marketplace.tf links on each item.
 // @author       Potato
 // @homepageURL  https://github.com/levanitark/potato-scripts#stn-classifieds
@@ -43,8 +43,12 @@
     const node = document.createElement(tag);
     for (const [key, value] of Object.entries(props ?? {})) {
       if (value == null || value === false) continue;
-      if (key === "style" && typeof value === "object") Object.assign(node.style, value);
-      else if (key === "dataset") Object.assign(node.dataset, value);
+      if (key === "style" && typeof value === "object") {
+        for (const [prop, v] of Object.entries(value)) {
+          if (prop.startsWith("--")) node.style.setProperty(prop, v);
+          else node.style[prop] = v;
+        }
+      } else if (key === "dataset") Object.assign(node.dataset, value);
       else if (key.startsWith("on") && typeof value === "function") node.addEventListener(key.slice(2), value);
       else if (key in node && key !== "list") node[key] = value;
       else node.setAttribute(key, value === true ? "" : value);
@@ -397,9 +401,6 @@
       }
     }
   };
-  function siteLinks(item, keys) {
-    return keys.map((key) => ({ key, ...SITES[key], url: SITES[key].url(item) })).filter((link) => link.url);
-  }
 
   // shared/ui.js
   var CSS = `
@@ -430,7 +431,7 @@
       "div",
       { className: "potato-collection", title: "Collection and grade (Potato)" },
       info.collection && el("span", { className: "potato-collection-name" }, "📦 ", info.collection),
-      info.grade && el("span", { className: "potato-grade", style: { color: info.gradeColor } }, `${info.grade} Grade`)
+      info.grade && el("span", { className: "potato-grade", style: { color: info.gradeColor, "--potato-grade-color": info.gradeColor } }, `${info.grade} Grade`)
     );
   }
 
@@ -556,18 +557,6 @@
     }
     return matched ? { keys, metal: Math.round(metal * 100) / 100 } : null;
   }
-  function formatKeys(keys) {
-    return `${keys} ${keys === 1 ? "key" : "keys"}`;
-  }
-  function formatRef(metal) {
-    return `${Math.round(metal * 100) / 100} ref`;
-  }
-  function priceParts({ keys = 0, metal = 0 }) {
-    const parts = [];
-    if (keys) parts.push(formatKeys(keys));
-    if (metal) parts.push(formatRef(metal));
-    return parts.length ? parts : [formatRef(0)];
-  }
   function refToScrap(metal) {
     const whole = Math.trunc(metal);
     return whole * 9 + Math.round((metal - whole) * 100 / 11);
@@ -576,7 +565,7 @@
   // scripts/stn-classifieds/src/bptf-orders.js
   var TTL2 = 30 * 60 * 1e3;
   var STABILITY_COUNT = 3;
-  var cacheKey = (sku) => `bptf_orders:${sku}`;
+  var cacheKey = (sku) => `bptf_orders2:${sku}`;
   function toScrap({ keys = 0, metal = 0 }, keyRef) {
     return keys * refToScrap(keyRef) + refToScrap(metal);
   }
@@ -589,10 +578,21 @@
     const spread = (max - min) / avg * 100;
     return Math.max(0, Math.floor((100 - spread) * 10) / 10);
   }
-  var isPlainBuyOrder = (listing) => !(listing.item?.attributes ?? []).some((attr) => Number(attr.defindex) > 1e3);
-  function summarize(listings, keyRef) {
+  var SPECIAL_ATTRIBUTES = /* @__PURE__ */ new Set([142, 261, 379, 380, 381, 382, 383, 384, 494, 495, 1004, 1005, 1006, 1007, 1008, 1009]);
+  var KILLSTREAK_TIER = 2025;
+  var FESTIVIZED = 2053;
+  function isPlainBuyOrder(listing, item = {}) {
+    return !(listing.item?.attributes ?? []).some((attr) => {
+      const id = Number(attr.defindex);
+      if (SPECIAL_ATTRIBUTES.has(id)) return true;
+      if (id === KILLSTREAK_TIER) return !item.killstreak;
+      if (id === FESTIVIZED) return !item.festivized;
+      return false;
+    });
+  }
+  function summarize(listings, keyRef, item = {}) {
     const sells = listings.filter((l) => l.intent === "sell").map((l) => l.currencies ?? {});
-    const buys = listings.filter((l) => l.intent === "buy" && isPlainBuyOrder(l)).map((l) => l.currencies ?? {});
+    const buys = listings.filter((l) => l.intent === "buy" && isPlainBuyOrder(l, item)).map((l) => l.currencies ?? {});
     const top = buys.slice(0, STABILITY_COUNT).map((c) => toScrap(c, keyRef));
     return {
       sell: sells[0] ? { keys: sells[0].keys ?? 0, metal: sells[0].metal ?? 0, usd: sells[0].usd ?? 0 } : null,
@@ -602,11 +602,11 @@
       stability: stability(top)
     };
   }
-  async function bptfOrders(sku) {
+  async function bptfOrders(sku, item = {}) {
     return cached(cacheKey(sku), TTL2, async () => {
       const data = await gmJson(`https://backpack.tf/api/classifieds/listings/snapshot?sku=${encodeURIComponent(sku)}&appid=440`);
       if (data?.message) throw new Error(data.message);
-      return summarize(data?.listings ?? [], await keyPriceRef());
+      return summarize(data?.listings ?? [], await keyPriceRef(), item);
     });
   }
   function ordersCacheAgeMinutes(sku) {
@@ -615,10 +615,18 @@
   }
 
   // scripts/stn-classifieds/src/item-page.js
-  var LINK_KEYS = ["bptf", "bptfClassifieds", "marketplace", "mannco", "gladiator", "snapshots", "archivist", "scm"];
+  var VIEW_ON = [
+    ["bptf", "Backpack.tf"],
+    ["bptfClassifieds", "Classifieds"],
+    ["marketplace", "Marketplace"],
+    ["mannco", "Mannco"],
+    ["gladiator", "Gladiator"],
+    ["snapshots", "Snapshots"],
+    ["archivist", "Archivist"]
+  ];
   function pageItemName() {
     const data = (typeof unsafeWindow !== "undefined" ? unsafeWindow : window).itemData;
-    return data?.itemName ?? document.querySelectorAll(".card-title")[1]?.textContent.trim() ?? null;
+    return data?.itemName ?? document.querySelector(".card-title")?.textContent.trim() ?? null;
   }
   async function resolveItem(name) {
     const parsed = parseFullName(name);
@@ -630,109 +638,167 @@
       return parsed;
     }
   }
-  function stnPrices() {
-    const [sellBox, buyBox] = document.querySelectorAll(".col-sm-6");
-    const read = (box) => parsePrice(box?.querySelector("b")?.textContent.trim());
-    return { buys: read(sellBox), sells: read(buyBox) };
+  function readStnRow(row) {
+    const [sellToStn, buyFromStn] = row.querySelectorAll(".col-sm-6");
+    const side = (col, button) => ({
+      price: parsePrice(col?.querySelector("b")?.textContent.trim()),
+      available: Boolean(col?.querySelector(".text-success")),
+      count: col?.querySelector(".text-success b, .text-danger b")?.textContent.trim() ?? null,
+      button: col?.querySelector(button) ?? null
+    });
+    return {
+      stnBuys: side(sellToStn, "button.btn-success"),
+      stnSells: side(buyFromStn, "button.btn-warning"),
+      stockButtons: [row.querySelector("#wishlist_add"), row.querySelector("#wishlist_remove"), row.querySelector("#request_reprice")].filter(Boolean),
+      bots: [...row.querySelectorAll(".tfip-pg-bx-wrap")]
+    };
+  }
+  function viewOnButton(site, label, url) {
+    return el(
+      "a",
+      { className: "potato-viewon", href: url, target: "_blank", rel: "noopener", title: `View on ${site.name}` },
+      el("img", { src: site.icon, alt: "", loading: "lazy" }),
+      el("span", {}, el("span", { className: "potato-viewon-small" }, "View on"), el("span", { className: "potato-viewon-name" }, label))
+    );
+  }
+  function squareButton(icon, title, { href, className = "", ...rest } = {}) {
+    return el(
+      href ? "a" : "button",
+      { type: href ? null : "button", href, className: `potato-square ${className}`, title, ...rest },
+      el("i", { className: icon })
+    );
+  }
+  function stockButtons(item, stn) {
+    const buttons = [];
+    const scm = SITES.scm.url(item);
+    if (scm) buttons.push(squareButton("fab fa-steam-symbol", "Steam Community Market", { href: scm, target: "_blank", rel: "noopener", className: "is-grey" }));
+    const icons = { wishlist_add: ["fas fa-heart", "Add to wishlist"], wishlist_remove: ["far fa-heart", "Remove from wishlist"], request_reprice: ["fas fa-search-dollar", "Request repricing"] };
+    for (const original of stn.stockButtons) {
+      const [icon, title] = icons[original.id] ?? ["fas fa-circle", original.textContent.trim()];
+      buttons.push(squareButton(icon, title, {
+        className: original.id === "request_reprice" ? "is-grey" : "is-red",
+        onclick: (event) => {
+          event.preventDefault();
+          original.click();
+        }
+      }));
+    }
+    const bot = stn.bots[0];
+    const botTitle = bot ? `Bot inventory: ${stn.bots.map((b) => `${b.querySelector(".tfip-pg-bt-botname")?.textContent.trim()} (${b.querySelector("b")?.textContent.trim()})`).join(", ")}` : "No bot has this item right now";
+    buttons.push(squareButton("fab fa-steam-symbol", botTitle, { className: `is-blue${bot ? "" : " is-unavailable"}`, onclick: () => bot?.click() }));
+    return el("div", { className: "potato-stock-buttons" }, ...buttons);
+  }
+  function priceLines(price, emptyText) {
+    if (!price || !price.keys && !price.metal && !price.usd) {
+      return [el("div", { className: "potato-keys" }, emptyText), el("div", { className: "potato-metal" }, " ")];
+    }
+    if (price.usd) return [el("div", { className: "potato-keys is-usd" }, `$${price.usd}`), el("div", { className: "potato-metal potato-usd-keys" }, " ")];
+    return [
+      el("div", { className: "potato-keys" }, `${price.keys ?? 0} keys`),
+      el("div", { className: "potato-metal" }, `${price.metal ?? 0} ref`)
+    ];
+  }
+  function orderBox(price, intent, stnSide) {
+    const text = el("div", { className: "potato-order-text" }, ...priceLines(price, `No ${intent === "sell" ? "sellers" : "buyers"}!`));
+    const box = el("div", { className: `potato-order is-${intent}` }, text);
+    if (stnSide) {
+      if (stnSide.count != null) {
+        text.append(el("div", { className: "potato-stock-count" }, intent === "sell" ? `${stnSide.count} in stock` : `buying ${stnSide.count} more`));
+      }
+      box.append(el("button", {
+        type: "button",
+        className: `potato-strip ${intent === "sell" ? "is-buy" : "is-sell"}`,
+        disabled: !stnSide.available || !stnSide.button,
+        onclick: () => stnSide.button?.click()
+      }, intent === "sell" ? "Buy" : "Sell"));
+      if (!stnSide.available) {
+        box.classList.add("is-unavailable");
+        box.title = `STN is not ${intent === "sell" ? "selling" : "buying"} this item right now.`;
+      }
+    }
+    return box;
+  }
+  function sellersPill(count) {
+    const cls = count <= 1 ? "is-good" : count === 2 ? "is-warn" : "is-bad";
+    return el("div", { className: `potato-pill ${cls}` }, `${count} seller${count === 1 ? "" : "s"} total`);
+  }
+  function stabilityPill({ stability: stability2, buyerCount }) {
+    if (stability2 == null) {
+      return el(
+        "div",
+        { className: "potato-pill is-invalid", title: `Needs at least ${STABILITY_COUNT} buy orders; backpack.tf has ${buyerCount}.` },
+        `${buyerCount} buyer${buyerCount === 1 ? "" : "s"}`
+      );
+    }
+    const [cls, text] = stability2 > 90 ? ["is-good", "Stable"] : stability2 > 50 ? ["is-warn", "Check buyers"] : ["is-bad", "Not stable!"];
+    return el("div", { className: `potato-pill ${cls}`, title: `How close the top ${STABILITY_COUNT} backpack.tf buy orders are to each other` }, `${stability2}% | ${text}`);
   }
   function effectSwitcher(item) {
     const type = /^Taunt:/i.test(item.baseName) ? "taunt" : item.wear ? "weapon" : "cosmetic";
     const effects = effectsOfType(type).sort((a, b) => a.name.localeCompare(b.name));
     const select = el("select", {
-      className: "form-select form-select-sm potato-stn-effects",
+      className: "potato-effects",
       title: "Switch effect",
       onchange: () => {
         const effect = effects.find((e) => String(e.id) === select.value);
         location.href = SITES.stn.url({ ...item, effectId: effect.id, effectName: effect.name });
       }
     }, ...effects.map((e) => el("option", { value: e.id, selected: e.id === item.effectId }, e.name)));
-    return el("label", { className: "potato-stn-effect-label" }, "★ Effect ", select);
+    return el("label", { className: "potato-effect-switch" }, el("span", {}, "★ Effect"), select);
   }
-  function priceText(price) {
-    if (!price) return "—";
-    if (price.usd) return `$${price.usd}`;
-    return priceParts(price).join(", ");
-  }
-  function ordersTable(stn, bptf, keyUsd) {
-    const usdNote = bptf.sell?.usd ? el(
-      "div",
-      { className: "potato-stn-note", title: `Key rate: $${keyUsd} (Marketplace.tf lowest)` },
-      `Marketplace.tf seller: ≈ ${Math.floor(bptf.sell.usd / keyUsd * 100) / 100} keys`
-    ) : null;
-    const row = (label, stnValue, bptfValue) => el("tr", {}, el("th", {}, label), el("td", {}, priceText(stnValue)), el("td", {}, priceText(bptfValue)));
-    return el(
-      "div",
-      {},
-      el(
-        "table",
-        { className: "potato-stn-orders" },
-        el("thead", {}, el("tr", {}, el("th", {}, ""), el("th", {}, "STN"), el("th", {}, "backpack.tf"))),
-        el(
-          "tbody",
-          {},
-          row("Sell to (buy orders)", stn.buys, bptf.buy),
-          row("Buy from (sell orders)", stn.sells, bptf.sell)
-        )
-      ),
-      usdNote
-    );
-  }
-  function stabilityBadge({ stability: stability2, buyerCount }) {
-    if (stability2 == null) return el("span", { className: "potato-stn-pill is-bad", title: "Fewer than 3 buy orders on backpack.tf" }, `Buyers: ${buyerCount}`);
-    const [cls, text] = stability2 > 90 ? ["is-good", "stable"] : stability2 > 50 ? ["is-warn", "check buyers"] : ["is-bad", "not stable"];
-    return el("span", { className: `potato-stn-pill ${cls}`, title: "How close the top 3 backpack.tf buy orders are to each other" }, `Buyers ${stability2}% · ${text}`);
-  }
-  function sellersBadge(count) {
-    const cls = count <= 1 ? "is-good" : count === 2 ? "is-warn" : "is-bad";
-    return el("span", { className: `potato-stn-pill ${cls}` }, `${count} seller${count === 1 ? "" : "s"} on backpack.tf`);
+  async function fillBackpack(container, header, item) {
+    const sku = bptfName(item);
+    const row = container.querySelector(".potato-orders-row");
+    try {
+      const [data, keyUsd] = await Promise.all([bptfOrders(sku, item), keyPriceUsd().catch(() => null)]);
+      const sellBox = orderBox(data.sell, "sell");
+      const usdKeys = sellBox.querySelector(".potato-usd-keys");
+      if (usdKeys && keyUsd) {
+        usdKeys.textContent = `~${Math.floor(data.sell.usd / keyUsd * 100) / 100} keys`;
+        usdKeys.title = `Marketplace.tf seller. Key rate: $${keyUsd}`;
+      }
+      row.replaceChildren(sellBox, orderBox(data.buy, "buy"));
+      container.append(el("div", { className: "potato-orders-row potato-pills" }, sellersPill(data.sellerCount), stabilityPill(data)));
+      const age = ordersCacheAgeMinutes(sku);
+      if (age) header.append(el("span", { className: "potato-cache-age", title: "backpack.tf data is cached for 30 minutes" }, ` 🔄 ${age} min`));
+    } catch (err) {
+      console.error("[Potato STN] backpack.tf orders:", err);
+      row.remove();
+      header.textContent = "Backpack.tf orders failed to load (signed in on backpack.tf?). Try again later.";
+    }
   }
   async function initItemPage() {
     const name = pageItemName();
     const target = document.querySelector(".col-sm-8.col-md-7.col-lg-8");
-    if (!name || !target) return;
+    const stnRow = target?.querySelector(":scope > .row.g-0");
+    if (!name || !target || !stnRow) return;
     const item = await resolveItem(name);
-    const title = document.querySelectorAll(".card-title")[1] ?? document.querySelector(".card-title");
-    const badge = collectionBadge(collectionInfo(item));
-    if (badge) title?.after(badge);
-    if (isUnusual(item) && item.effectId) (badge ?? title)?.after(effectSwitcher(item));
-    const links = siteLinks(item, LINK_KEYS).map((link) => el(
-      "a",
-      { className: "btn btn-sm potato-stn-link", href: link.url, target: "_blank", rel: "noopener", title: `View on ${link.name}` },
-      el("img", { src: link.icon, alt: "" }),
-      " ",
-      link.name
-    ));
-    const orders = el("div", { className: "potato-stn-orders-box" }, el("div", { className: "potato-stn-loading" }, "Loading backpack.tf orders…"));
+    const stn = readStnRow(stnRow);
+    const title = target.querySelector(".card-title");
+    const extras = [collectionBadge(collectionInfo(item)), isUnusual(item) && item.effectId ? effectSwitcher(item) : null].filter(Boolean);
+    if (extras.length) title?.after(el("div", { className: "potato-title-extras" }, ...extras));
+    const viewOn = VIEW_ON.map(([key, label]) => {
+      const url = SITES[key].url(item);
+      return url && viewOnButton(SITES[key], label, url);
+    }).filter(Boolean);
+    const backpackHeader = el("p", { className: "potato-section-label" }, "Backpack.tf:");
+    const backpack = el(
+      "div",
+      { className: "potato-bptf" },
+      backpackHeader,
+      el("div", { className: "potato-orders-row" }, el("div", { className: "potato-order is-loading" }), el("div", { className: "potato-order is-loading" }))
+    );
     const panel = el(
       "div",
-      { className: "potato-stn-panel" },
-      el("div", { className: "potato-stn-title" }, "🥔 Potato"),
-      el("div", { className: "potato-stn-links" }, ...links),
-      orders
+      { className: "potato-stn" },
+      el("div", { className: "potato-buttons" }, el("div", { className: "potato-viewon-list" }, ...viewOn), stockButtons(item, stn)),
+      el("div", { className: "potato-orders-headers" }, el("p", {}, "Sell orders"), el("p", {}, "Buy orders")),
+      el("div", { className: "potato-orders-row" }, orderBox(stn.stnSells.price, "sell", stn.stnSells), orderBox(stn.stnBuys.price, "buy", stn.stnBuys)),
+      backpack
     );
-    target.append(panel);
-    const bptfSku = bptfName(item);
-    try {
-      const [data, keyUsd] = await Promise.all([bptfOrders(bptfSku), keyPriceUsd()]);
-      const age = ordersCacheAgeMinutes(bptfSku);
-      orders.replaceChildren(
-        ordersTable(stnPrices(), data, keyUsd),
-        el(
-          "div",
-          { className: "potato-stn-pills" },
-          sellersBadge(data.sellerCount),
-          stabilityBadge(data),
-          age ? el("span", { className: "potato-stn-pill", title: "Cached for 30 minutes" }, `🔄 ${age} min old`) : null
-        )
-      );
-    } catch (err) {
-      console.error("[Potato STN] backpack.tf orders:", err);
-      orders.replaceChildren(el(
-        "div",
-        { className: "potato-stn-loading" },
-        "backpack.tf orders failed to load (are you signed in on backpack.tf?). Try again later."
-      ));
-    }
+    stnRow.classList.add("potato-hidden-stn-row");
+    stnRow.before(panel);
+    await fillBackpack(backpack, backpackHeader, item);
   }
 
   // scripts/stn-classifieds/src/bot-page.js
@@ -801,7 +867,7 @@
   }
 
   // scripts/stn-classifieds/src/style.css
-  var style_default = ".potato-stn-panel {\n    margin-top: 1rem;\n    padding: 10px 12px;\n    border: 1px solid #3a2b54;\n    border-radius: 6px;\n    background: rgba(0, 0, 0, 0.25);\n    max-width: 640px;\n}\n.potato-stn-title {\n    font-weight: bold;\n    margin-bottom: 6px;\n}\n.potato-stn-links {\n    display: flex;\n    flex-wrap: wrap;\n    gap: 4px;\n    margin-bottom: 8px;\n}\n.potato-stn-link {\n    display: inline-flex;\n    align-items: center;\n    gap: 4px;\n    background: #2b2f36;\n    color: #ddd !important;\n    border: 1px solid #444;\n}\n.potato-stn-link:hover {\n    background: #3a404a;\n}\n.potato-stn-link img {\n    width: 16px;\n    height: 16px;\n    border-radius: 3px;\n}\n.potato-stn-orders {\n    width: 100%;\n    border-collapse: collapse;\n    font-size: 0.9rem;\n}\n.potato-stn-orders th,\n.potato-stn-orders td {\n    padding: 3px 6px;\n    border-bottom: 1px solid rgba(255, 255, 255, 0.08);\n    text-align: left;\n}\n.potato-stn-orders thead th {\n    color: #9aa;\n    font-weight: normal;\n}\n.potato-stn-pills {\n    display: flex;\n    flex-wrap: wrap;\n    gap: 6px;\n    margin-top: 6px;\n}\n.potato-stn-pill {\n    padding: 1px 8px;\n    border-radius: 10px;\n    background: rgba(255, 255, 255, 0.08);\n    font-size: 0.8rem;\n}\n.potato-stn-pill.is-good { color: #9cff78; }\n.potato-stn-pill.is-warn { color: #ffa04d; }\n.potato-stn-pill.is-bad { color: #ff8080; }\n.potato-stn-note {\n    margin-top: 4px;\n    color: #55cc44;\n    font-size: 0.85rem;\n}\n.potato-stn-loading {\n    color: #999;\n    font-style: italic;\n}\n.potato-stn-effect-label {\n    display: inline-flex;\n    align-items: center;\n    gap: 6px;\n    margin: 4px 0;\n}\n.potato-stn-effects {\n    width: auto;\n}\n";
+  var style_default = '/* Item page, in the style of STN+ (yaboieeek, MIT). */\n.potato-hidden-stn-row {\n    display: none !important;\n}\n.potato-stn {\n    width: 100%;\n    max-width: 620px;\n    color: #a7a7a7;\n}\n\n/* Title extras: collection & grade, effect switcher */\n.potato-title-extras {\n    display: flex;\n    flex-wrap: wrap;\n    align-items: center;\n    gap: 8px;\n    margin: 0 0 10px;\n}\n.potato-title-extras .potato-collection {\n    margin: 0;\n    font-size: 14px;\n}\n.potato-title-extras .potato-collection-name {\n    color: #ddd;\n    font-weight: 600;\n}\n.potato-title-extras .potato-grade {\n    color: #fff !important;\n    background: var(--potato-grade-color);\n    border: 0;\n    padding: 1px 8px;\n    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);\n}\n.potato-effect-switch {\n    display: inline-flex;\n    align-items: stretch;\n    margin: 0;\n    color: var(--bs-purple, #8650ac);\n    font-size: 14px;\n}\n.potato-effect-switch > span {\n    padding: 2px 8px;\n    border: 1px solid #3a2b54;\n    border-right: 0;\n    border-radius: 5px 0 0 5px;\n}\n.potato-effects {\n    padding: 2px 4px;\n    border: 1px solid #3a2b54;\n    border-radius: 0 5px 5px 0;\n    background: #222;\n    color: #c79af0;\n    font-size: 14px;\n}\n\n/* Buttons: "View on" tiles, then square buttons */\n.potato-buttons {\n    display: flex;\n    flex-wrap: wrap;\n    align-items: flex-start;\n    gap: 5px;\n    margin-bottom: 1em;\n}\n.potato-viewon-list {\n    display: flex;\n    flex-wrap: wrap;\n    gap: 5px;\n    flex: 1 1 300px;\n}\n.potato-viewon {\n    display: inline-flex;\n    align-items: center;\n    gap: 7px;\n    height: 50px;\n    padding: 6px 10px 6px 8px;\n    border: 1px solid #494949;\n    border-radius: 4px;\n    background: #373737;\n    text-decoration: none !important;\n}\n.potato-viewon:hover {\n    background: #555;\n}\n.potato-viewon img {\n    width: 22px;\n    height: 22px;\n    border-radius: 4px;\n    object-fit: contain;\n}\n.potato-viewon > span {\n    display: flex;\n    flex-direction: column;\n}\n.potato-viewon-small {\n    color: #93d2ff;\n    font-size: 11px;\n    line-height: 1.1em;\n}\n.potato-viewon-name {\n    color: #eaeaea;\n    font-size: 17px;\n    line-height: 1.1em;\n}\n.potato-stock-buttons {\n    display: flex;\n    gap: 5px;\n    margin-left: auto;\n}\n.potato-square {\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    width: 50px;\n    height: 50px;\n    border: 0;\n    border-radius: 4px;\n    color: #fff !important;\n    font-size: 22px;\n    text-decoration: none !important;\n    cursor: pointer;\n}\n.potato-square:hover { filter: brightness(1.15); }\n.potato-square.is-red { background: var(--bs-danger, #dc3545); }\n.potato-square.is-grey { background: var(--bs-secondary, #6c757d); }\n.potato-square.is-blue { background: var(--bs-primary, #0d6efd); font-size: 28px; }\n\n/* Orders */\n.potato-orders-headers {\n    display: flex;\n    justify-content: space-between;\n    border-bottom: 1px solid #333;\n    margin-bottom: 5px;\n}\n.potato-orders-headers p,\n.potato-section-label {\n    margin: 0 0 0.4em;\n    font-size: 16px;\n    line-height: 1em;\n}\n.potato-section-label {\n    margin-top: 0.6em;\n}\n.potato-orders-row {\n    display: flex;\n    gap: 5px;\n    margin-bottom: 5px;\n}\n.potato-order {\n    position: relative;\n    display: flex;\n    flex: 1 1 0;\n    min-height: 70px;\n    border-radius: 5px;\n    padding: 3px 12px;\n    background: linear-gradient(45deg, #333, #3f3d3d);\n    box-shadow: -3px 3px 3px rgba(0, 0, 0, 0.35);\n}\n.potato-order-text {\n    flex: 1;\n    min-width: 0;\n}\n.potato-keys {\n    font-size: 1.5em;\n    font-weight: 600;\n    color: #ffedc1;\n}\n.potato-keys.is-usd { color: #55cc44; }\n.potato-metal {\n    color: lightgray;\n    font-weight: 600;\n}\n.potato-stock-count {\n    font-size: 12px;\n    color: #888;\n}\n.potato-strip {\n    width: 40px;\n    margin: -3px -12px -3px 8px;\n    border: 0;\n    border-left: 2px solid #000;\n    border-radius: 0 5px 5px 0;\n    writing-mode: vertical-rl;\n    font-size: 18px;\n    font-weight: 600;\n    color: #000;\n}\n.potato-strip.is-buy { background: var(--bs-warning, #ffc107); }\n.potato-strip.is-sell { background: var(--bs-success, #198754); color: #fff; }\n.potato-strip:disabled { cursor: not-allowed; }\n.potato-order.is-unavailable { filter: grayscale(1) brightness(0.7); }\n.potato-order.is-loading {\n    background: linear-gradient(90deg, #333 30%, #3f3f3f 50%, #333 70%);\n    background-size: 200%;\n    animation: potatoLoading 3s ease-in-out infinite;\n}\n@keyframes potatoLoading {\n    from { background-position: 200%; }\n    to { background-position: 0%; }\n}\n.potato-pill {\n    flex: 1 1 0;\n    padding: 4px;\n    border-radius: 5px;\n    background: linear-gradient(45deg, #333, #3f3d3d);\n    text-align: center;\n    font-weight: 600;\n    color: #bbb;\n}\n.potato-pill.is-good { color: #9cff78; }\n.potato-pill.is-warn { color: #ffa04d; }\n.potato-pill.is-bad { color: #ff8080; }\n.potato-pill.is-invalid { filter: grayscale(1) brightness(0.8); }\n.potato-cache-age {\n    font-size: 13px;\n    color: #888;\n}\n';
 
   // scripts/stn-classifieds/src/main.js
   addStyle(style_default, "potato-stn");

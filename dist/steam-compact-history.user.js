@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         = Potato = Steam Compact Trade/History
 // @namespace    https://github.com/levanitark/potato-scripts
-// @version      1.0.0
-// @description  Collapses identical items on Steam trade history and inventory history into one entry with a count (57 × Refined Metal).
+// @version      1.1.0
+// @description  Collapses identical items on Steam trade history, inventory history and trade offers (incoming, sent and their history) into one entry with a count (57 × Refined Metal).
 // @author       Potato
 // @homepageURL  https://github.com/levanitark/potato-scripts#steam-compact-history
 // @supportURL   https://github.com/levanitark/potato-scripts/issues
@@ -14,6 +14,8 @@
 // @match        https://steamcommunity.com/profiles/*/tradehistory*
 // @match        https://steamcommunity.com/id/*/inventoryhistory*
 // @match        https://steamcommunity.com/profiles/*/inventoryhistory*
+// @match        https://steamcommunity.com/id/*/tradeoffers*
+// @match        https://steamcommunity.com/profiles/*/tradeoffers*
 // @grant        none
 // @run-at       document-end
 // @noframes
@@ -29,6 +31,13 @@
       if (document.readyState !== "loading") res();
       else document.addEventListener("DOMContentLoaded", res, { once: true });
     });
+  }
+  function addStyle(css, id) {
+    if (id && document.getElementById(id)) return;
+    const style = document.createElement("style");
+    if (id) style.id = id;
+    style.textContent = css;
+    (document.head ?? document.documentElement).append(style);
   }
 
   // scripts/steam-compact-history/src/trade-history.js
@@ -119,8 +128,62 @@
     }).observe(document.body, { childList: true, subtree: true });
   }
 
+  // scripts/steam-compact-history/src/trade-offers.js
+  var DONE_ATTR2 = "data-potato-grouped";
+  var CSS = `
+.trade_item .potato-offer-count {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: #209de6;
+    color: #fff;
+    font-size: 14px;
+    line-height: 1.2;
+    font-weight: bold;
+    pointer-events: none;
+}
+`;
+  function isTradeOffersPage(pathname) {
+    return /^\/(id|profiles)\/[^/]+\/tradeoffers(\/sent)?\/?$/.test(pathname);
+  }
+  function offerItemKey(element) {
+    const classinfo = element.getAttribute("data-economy-item");
+    if (!classinfo) return null;
+    return `${classinfo}${element.classList.contains("missing") ? "|missing" : ""}`;
+  }
+  function groupOfferList(list) {
+    const items = [...list.querySelectorAll(":scope > .trade_item")];
+    if (items.length < 2) return 0;
+    let unknown = 0;
+    const groups = groupByKey(items, (element) => offerItemKey(element) ?? `unknown-${unknown++}`);
+    if (groups.length === items.length) return 0;
+    for (const { items: same } of groups) {
+      if (same.length < 2) continue;
+      const [first, ...copies] = same;
+      const badge = document.createElement("span");
+      badge.className = "potato-offer-count";
+      badge.textContent = String(same.length);
+      badge.title = `${same.length} of this item`;
+      first.append(badge);
+      copies.forEach((copy) => copy.remove());
+    }
+    return items.length - groups.length;
+  }
+  async function groupTradeOffers() {
+    await awaitDocumentReady();
+    addStyle(CSS, "potato-offer-count");
+    for (const list of document.querySelectorAll(`.tradeoffer_item_list:not([${DONE_ATTR2}])`)) {
+      list.setAttribute(DONE_ATTR2, "");
+      groupOfferList(list);
+    }
+  }
+
   // scripts/steam-compact-history/src/main.js
   if (isTradeHistoryPage(location.pathname)) {
     groupTradeHistory().catch((err) => console.error("[Potato Compact History]", err));
+  } else if (isTradeOffersPage(location.pathname)) {
+    groupTradeOffers().catch((err) => console.error("[Potato Compact History]", err));
   }
 })();
