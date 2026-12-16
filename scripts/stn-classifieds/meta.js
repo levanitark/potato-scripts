@@ -1,6 +1,6 @@
 export default {
     name: "= Potato = STN.tf Classifieds",
-    version: "1.1.0",
+    version: "1.2.0",
     description: "STN.tf item pages: backpack.tf orders next to STN's prices, buyer stability, collection and grade, an effect switcher and links to every other site. Bot pages: backpack.tf and Marketplace.tf links on each item.",
     match: [
         "https://stntrading.eu/item/tf2/*",

@@ -122,7 +122,6 @@
 .potato-square:hover { filter: brightness(1.15); }
 .potato-square.is-red { background: var(--bs-danger, #dc3545); }
 .potato-square.is-grey { background: var(--bs-secondary, #6c757d); }
-.potato-square.is-blue { background: var(--bs-primary, #0d6efd); font-size: 28px; }
 
 /* Orders */
 .potato-orders-headers {
@@ -169,9 +168,92 @@
     color: lightgray;
     font-weight: 600;
 }
-.potato-stock-count {
-    font-size: 12px;
-    color: #888;
+/* STN stock, buy limit and amount */
+.potato-stock-badge {
+    display: inline-block;
+    margin: 4px 0 2px;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+}
+.potato-stock-badge b { font-size: 17px; }
+.potato-stock-badge.is-good { color: #8de07a; background: rgba(25, 135, 84, 0.22); }
+.potato-stock-badge.is-bad { color: #ff8080; background: rgba(220, 53, 69, 0.18); }
+.potato-stock-limit { color: #999; font-weight: 400; }
+.potato-qty-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0 4px;
+}
+.potato-qty {
+    display: inline-flex;
+    align-items: stretch;
+    height: 28px;
+    border: 1px solid #555;
+    border-radius: 5px;
+    overflow: hidden;
+    background: #222;
+}
+.potato-qty-btn,
+.potato-qty-max {
+    border: 0;
+    background: #444;
+    color: #eee;
+    font-weight: 700;
+    cursor: pointer;
+}
+.potato-qty-btn { width: 28px; font-size: 18px; line-height: 1; }
+.potato-qty-max { padding: 0 8px; font-size: 12px; text-transform: uppercase; border-left: 1px solid #555; }
+.potato-qty-btn:hover:not(:disabled),
+.potato-qty-max:hover { background: #5a5a5a; }
+.potato-qty-btn:disabled { color: #666; cursor: default; }
+.potato-qty-input {
+    width: 42px;
+    border: 0;
+    background: #222;
+    color: #fff;
+    font-weight: 700;
+    text-align: center;
+    -moz-appearance: textfield;
+}
+.potato-qty-input::-webkit-inner-spin-button,
+.potato-qty-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.potato-qty-total {
+    color: #ffedc1;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+/* Bots with stock */
+.potato-bots-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 5px;
+}
+.potato-bot {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 6px 5px 10px;
+    border: 1px solid #1c5fb8;
+    border-radius: 5px;
+    background: linear-gradient(45deg, #0b5ed7, #1a73e8);
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+}
+.potato-bot:hover { filter: brightness(1.15); }
+.potato-bot i { font-size: 18px; }
+.potato-bot-count {
+    min-width: 24px;
+    padding: 0 6px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.35);
+    text-align: center;
 }
 .potato-strip {
     width: 40px;

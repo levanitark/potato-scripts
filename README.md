@@ -49,7 +49,7 @@
 | **= Potato = Backpack.tf One-Click Offer** | A button on backpack.tf listings that builds and sends the trade offer for you, with change and the right items. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/bptf-one-click-offer.user.js) |
 | **= Potato = Backpack.tf Classifieds** | On every backpack.tf item page: buttons to the Steam Market, Marketplace.tf, STN.tf, Mannco.store, Gladiator.tf, Next snapshots and Archivist; the item's collection and grade; an effect & quality picker. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/bptf-classifieds.user.js) |
 | **= Potato = Backpack.tf Full Price Tags** | Shows the real listing price (`20 keys` / `30 ref`) on item images instead of the rounded `20.46 keys`. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/bptf-full-price-tags.user.js) |
-| **= Potato = STN.tf Classifieds** | STN+ for every item: "View on" buttons for every site, STN's and backpack.tf's best buy and sell orders, sellers and buyer stability, collection & grade, an effect switcher. On bot pages: links on each item. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/stn-classifieds.user.js) |
+| **= Potato = STN.tf Classifieds** | STN+ for every item: "View on" buttons for every site, STN's and backpack.tf's best buy and sell orders, stock per bot, an amount picker, sellers and buyer stability, collection & grade, an effect switcher. On bot pages: links on each item. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/stn-classifieds.user.js) |
 | **= Potato = Steam Market Helper** | On Steam's new Community Market: site buttons, unusual effect, killstreak sheen and killstreaker, Fabricator parts and the price in keys on every listing; PriceDB buttons and a quick navigator. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/steam-market-helper.user.js) |
 | **= Potato = Steam TF2 Trade Offer Enhancer** | Better TF2 trade offers: both sides' keys and metal, quick add/clear items, offer summaries, effect icons and borders. Also adds totals and helpers on backpack.tf. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/steam-trade-offer-enhancer.user.js) |
 | **= Potato = Steam Compact Trade/History** | Collapses identical items into one entry with a count (`57 × Refined Metal`) in Steam trade history, inventory history and your trade offers (incoming, sent, and their history). | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/steam-compact-history.user.js) |
@@ -249,10 +249,14 @@ Laid out like STN+, for every item:
 - **View on** buttons: Backpack.tf, backpack.tf Classifieds, Marketplace.tf, Mannco.store,
   Gladiator.tf, Next snapshots and Archivist.tf, all for the same item (quality, effect,
   killstreak, australium, craftability).
-- Square buttons: Steam Community Market, add to / remove from wishlist, request repricing, and the
-  bot inventory that has the item.
-- **Sell orders / Buy orders:** STN's prices, how many are in stock, and **Buy** / **Sell** strips
-  that do the same as STN's own buttons. Greyed out when STN isn't buying or selling.
+- Square buttons: Steam Community Market, add to / remove from wishlist, request repricing.
+- **Sell orders / Buy orders:** STN's prices, how many are in stock, how many more STN buys (and
+  its limit), and **Buy** / **Sell** strips that do the same as STN's own buttons. Greyed out when
+  STN isn't buying or selling.
+- **Amount to buy:** − / + / Max next to the stock, up to what STN allows, with the total price.
+  The Buy strip then reads "Buy 3" and buys that many.
+- **Bots with stock:** every STN bot that has the item and how many it holds; click one to open
+  its inventory.
 - **Backpack.tf:** the best sell and buy order. A Marketplace.tf seller shows in dollars, with the
   price in keys under it.
 - **Sellers total** and **buy order stability** (how close the top 3 backpack.tf buy orders are).

@@ -4,6 +4,14 @@ Each script has its own version (shown in Tampermonkey). Entries are grouped by 
 
 ## 2026-12-17
 
+### STN.tf Classifieds 1.2.0
+- Amount to buy: − / + / Max buttons in the sell order box, up to what STN allows, with the total
+  price ("= 4.66 ref"). The Buy strip reads "Buy 3" and buys that many.
+- Stock is a clear badge ("25 in stock"); the buy order shows how many more STN buys and its limit.
+- New "Bots with stock" row: each STN bot holding the item and its count; click one to open its
+  inventory. It replaces the single blue bot button.
+- Prices under a key show the ref price as the headline instead of "0 keys".
+
 ### Backpack.tf One-Click Offer 4.0.1
 - Fixed: buy orders on classic backpack.tf for items whose name starts with "The" (e.g. The Head
   Prize) failed with "Could not balance currencies". The item is now found in your inventory.

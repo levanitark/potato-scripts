@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         = Potato = STN.tf Classifieds
 // @namespace    https://github.com/levanitark/potato-scripts
-// @version      1.1.0
+// @version      1.2.0
 // @description  STN.tf item pages: backpack.tf orders next to STN's prices, buyer stability, collection and grade, an effect switcher and links to every other site. Bot pages: backpack.tf and Marketplace.tf links on each item.
 // @author       Potato
 // @homepageURL  https://github.com/levanitark/potato-scripts#stn-classifieds
@@ -557,9 +557,25 @@
     }
     return matched ? { keys, metal: Math.round(metal * 100) / 100 } : null;
   }
+  function formatKeys(keys) {
+    return `${keys} ${keys === 1 ? "key" : "keys"}`;
+  }
+  function formatRef(metal) {
+    return `${Math.round(metal * 100) / 100} ref`;
+  }
+  function priceParts({ keys = 0, metal = 0 }) {
+    const parts = [];
+    if (keys) parts.push(formatKeys(keys));
+    if (metal) parts.push(formatRef(metal));
+    return parts.length ? parts : [formatRef(0)];
+  }
   function refToScrap(metal) {
     const whole = Math.trunc(metal);
     return whole * 9 + Math.round((metal - whole) * 100 / 11);
+  }
+  function scrapToRef(scrap) {
+    const whole = Math.trunc(scrap / 9);
+    return Number((whole + (scrap - whole * 9) * 0.11).toFixed(2));
   }
 
   // scripts/stn-classifieds/src/bptf-orders.js
@@ -640,17 +656,30 @@
   }
   function readStnRow(row) {
     const [sellToStn, buyFromStn] = row.querySelectorAll(".col-sm-6");
-    const side = (col, button) => ({
-      price: parsePrice(col?.querySelector("b")?.textContent.trim()),
-      available: Boolean(col?.querySelector(".text-success")),
-      count: col?.querySelector(".text-success b, .text-danger b")?.textContent.trim() ?? null,
-      button: col?.querySelector(button) ?? null
-    });
+    const side = (col, button) => {
+      const countEl = col?.querySelector(".text-success b, .text-danger b");
+      const count = countEl ? Number(countEl.textContent.trim()) : null;
+      const limit = countEl?.dataset.stockLimit;
+      const select = col?.querySelector("#quickBuySelect, select") ?? null;
+      return {
+        price: parsePrice(col?.querySelector("b")?.textContent.trim()),
+        available: Boolean(col?.querySelector(".text-success")),
+        count: Number.isFinite(count) ? count : null,
+        limit: limit != null && limit !== "" ? Number(limit) : null,
+        select,
+        maxAmount: select ? Math.max(1, ...[...select.options].map((o) => Number(o.value)).filter(Number.isFinite)) : 1,
+        button: col?.querySelector(button) ?? null
+      };
+    };
     return {
       stnBuys: side(sellToStn, "button.btn-success"),
       stnSells: side(buyFromStn, "button.btn-warning"),
       stockButtons: [row.querySelector("#wishlist_add"), row.querySelector("#wishlist_remove"), row.querySelector("#request_reprice")].filter(Boolean),
-      bots: [...row.querySelectorAll(".tfip-pg-bx-wrap")]
+      bots: [...row.querySelectorAll(".tfip-pg-bx-wrap")].map((node) => ({
+        node,
+        name: node.querySelector(".tfip-pg-bt-botname")?.textContent.trim() ?? "STN bot",
+        count: Number(node.querySelector("b")?.textContent.trim()) || 0
+      }))
     };
   }
   function viewOnButton(site, label, url) {
@@ -683,9 +712,6 @@
         }
       }));
     }
-    const bot = stn.bots[0];
-    const botTitle = bot ? `Bot inventory: ${stn.bots.map((b) => `${b.querySelector(".tfip-pg-bt-botname")?.textContent.trim()} (${b.querySelector("b")?.textContent.trim()})`).join(", ")}` : "No bot has this item right now";
-    buttons.push(squareButton("fab fa-steam-symbol", botTitle, { className: `is-blue${bot ? "" : " is-unavailable"}`, onclick: () => bot?.click() }));
     return el("div", { className: "potato-stock-buttons" }, ...buttons);
   }
   function priceLines(price, emptyText) {
@@ -693,30 +719,118 @@
       return [el("div", { className: "potato-keys" }, emptyText), el("div", { className: "potato-metal" }, " ")];
     }
     if (price.usd) return [el("div", { className: "potato-keys is-usd" }, `$${price.usd}`), el("div", { className: "potato-metal potato-usd-keys" }, " ")];
+    if (!price.keys) return [el("div", { className: "potato-keys" }, `${price.metal ?? 0} ref`), el("div", { className: "potato-metal" }, " ")];
     return [
-      el("div", { className: "potato-keys" }, `${price.keys ?? 0} keys`),
-      el("div", { className: "potato-metal" }, `${price.metal ?? 0} ref`)
+      el("div", { className: "potato-keys" }, `${price.keys} key${price.keys === 1 ? "" : "s"}`),
+      el("div", { className: "potato-metal" }, price.metal ? `${price.metal} ref` : " ")
     ];
   }
-  function orderBox(price, intent, stnSide) {
+  function orderBox(price, intent) {
     const text = el("div", { className: "potato-order-text" }, ...priceLines(price, `No ${intent === "sell" ? "sellers" : "buyers"}!`));
-    const box = el("div", { className: `potato-order is-${intent}` }, text);
-    if (stnSide) {
-      if (stnSide.count != null) {
-        text.append(el("div", { className: "potato-stock-count" }, intent === "sell" ? `${stnSide.count} in stock` : `buying ${stnSide.count} more`));
+    return el("div", { className: `potato-order is-${intent}` }, text);
+  }
+  function timesAmount(price, amount) {
+    if (!price) return "";
+    const keys = Math.round((price.keys ?? 0) * amount * 100) / 100;
+    const metal = scrapToRef(refToScrap(price.metal ?? 0) * amount);
+    return priceParts({ keys, metal }).join(", ");
+  }
+  function amountStepper(side, onChange) {
+    const max = side.maxAmount;
+    const input = el("input", { type: "number", min: 1, max, value: 1, className: "potato-qty-input", title: `Amount to buy (1–${max})` });
+    const set = (value) => {
+      const n = Math.min(max, Math.max(1, Math.round(Number(value)) || 1));
+      input.value = n;
+      minus.disabled = n <= 1;
+      plus.disabled = n >= max;
+      if (side.select) side.select.value = String(n);
+      onChange(n);
+    };
+    const minus = el("button", { type: "button", className: "potato-qty-btn", title: "One less", onclick: () => set(Number(input.value) - 1) }, "−");
+    const plus = el("button", { type: "button", className: "potato-qty-btn", title: "One more", onclick: () => set(Number(input.value) + 1) }, "+");
+    input.addEventListener("change", () => set(input.value));
+    input.addEventListener("wheel", (event) => {
+      if (document.activeElement !== input) return;
+      event.preventDefault();
+      set(Number(input.value) + (event.deltaY < 0 ? 1 : -1));
+    }, { passive: false });
+    const maxButton = el("button", { type: "button", className: "potato-qty-max", title: `Buy as many as possible (${max})`, onclick: () => set(max) }, "max");
+    const stepper = el("div", { className: "potato-qty" }, minus, input, plus, max > 1 ? maxButton : null);
+    queueMicrotask(() => set(1));
+    return stepper;
+  }
+  function stnSellBox(side) {
+    const text = el("div", { className: "potato-order-text" }, ...priceLines(side.price, "Not selling"));
+    const count = side.count ?? 0;
+    text.append(el(
+      "div",
+      { className: `potato-stock-badge ${count > 0 ? "is-good" : "is-bad"}` },
+      el("b", {}, String(count)),
+      " in stock"
+    ));
+    const strip = el("button", {
+      type: "button",
+      className: "potato-strip is-buy",
+      disabled: !side.available || !side.button,
+      onclick: () => {
+        if (side.select) side.select.value = String(stepperValue());
+        side.button?.click();
       }
-      box.append(el("button", {
-        type: "button",
-        className: `potato-strip ${intent === "sell" ? "is-buy" : "is-sell"}`,
-        disabled: !stnSide.available || !stnSide.button,
-        onclick: () => stnSide.button?.click()
-      }, intent === "sell" ? "Buy" : "Sell"));
-      if (!stnSide.available) {
-        box.classList.add("is-unavailable");
-        box.title = `STN is not ${intent === "sell" ? "selling" : "buying"} this item right now.`;
-      }
+    }, "Buy");
+    let stepperValue = () => 1;
+    if (side.available && side.select) {
+      const total = el("div", { className: "potato-qty-total" });
+      const stepper = amountStepper(side, (n) => {
+        total.textContent = n > 1 ? `= ${timesAmount(side.price, n)}` : "";
+        strip.textContent = n > 1 ? `Buy ${n}` : "Buy";
+      });
+      stepperValue = () => Number(stepper.querySelector("input").value) || 1;
+      text.append(el("div", { className: "potato-qty-row" }, stepper, total));
+    }
+    const box = el("div", { className: "potato-order is-sell" }, text, strip);
+    if (!side.available) {
+      box.classList.add("is-unavailable");
+      box.title = "STN is not selling this item right now.";
     }
     return box;
+  }
+  function stnBuyBox(side) {
+    const text = el("div", { className: "potato-order-text" }, ...priceLines(side.price, "Not buying"));
+    const count = side.count ?? 0;
+    text.append(el(
+      "div",
+      { className: `potato-stock-badge ${count > 0 ? "is-good" : "is-bad"}` },
+      "buying ",
+      el("b", {}, String(count)),
+      " more",
+      side.limit != null ? el("span", { className: "potato-stock-limit" }, ` · limit ${side.limit}`) : null
+    ));
+    const box = el("div", { className: "potato-order is-buy" }, text, el("button", {
+      type: "button",
+      className: "potato-strip is-sell",
+      disabled: !side.available || !side.button,
+      onclick: () => side.button?.click()
+    }, "Sell"));
+    if (!side.available) {
+      box.classList.add("is-unavailable");
+      box.title = "STN is not buying this item right now.";
+    }
+    return box;
+  }
+  function botsRow(bots) {
+    if (!bots.length) return null;
+    const total = bots.reduce((sum, b) => sum + b.count, 0);
+    return el(
+      "div",
+      { className: "potato-bots" },
+      el("p", { className: "potato-section-label" }, `Bots with stock (${total}):`),
+      el("div", { className: "potato-bots-list" }, ...bots.map((bot) => el("button", {
+        type: "button",
+        className: "potato-bot",
+        title: `Open ${bot.name}'s inventory`,
+        onclick: () => bot.node.click()
+      }, el("i", { className: "fab fa-steam-symbol" }), el("span", { className: "potato-bot-name" }, bot.name), el("span", { className: "potato-bot-count" }, String(bot.count)))))
+    );
   }
   function sellersPill(count) {
     const cls = count <= 1 ? "is-good" : count === 2 ? "is-warn" : "is-bad";
@@ -793,7 +907,8 @@
       { className: "potato-stn" },
       el("div", { className: "potato-buttons" }, el("div", { className: "potato-viewon-list" }, ...viewOn), stockButtons(item, stn)),
       el("div", { className: "potato-orders-headers" }, el("p", {}, "Sell orders"), el("p", {}, "Buy orders")),
-      el("div", { className: "potato-orders-row" }, orderBox(stn.stnSells.price, "sell", stn.stnSells), orderBox(stn.stnBuys.price, "buy", stn.stnBuys)),
+      el("div", { className: "potato-orders-row" }, stnSellBox(stn.stnSells), stnBuyBox(stn.stnBuys)),
+      botsRow(stn.bots),
       backpack
     );
     stnRow.classList.add("potato-hidden-stn-row");
@@ -867,7 +982,7 @@
   }
 
   // scripts/stn-classifieds/src/style.css
-  var style_default = '/* Item page, in the style of STN+ (yaboieeek, MIT). */\n.potato-hidden-stn-row {\n    display: none !important;\n}\n.potato-stn {\n    width: 100%;\n    max-width: 620px;\n    color: #a7a7a7;\n}\n\n/* Title extras: collection & grade, effect switcher */\n.potato-title-extras {\n    display: flex;\n    flex-wrap: wrap;\n    align-items: center;\n    gap: 8px;\n    margin: 0 0 10px;\n}\n.potato-title-extras .potato-collection {\n    margin: 0;\n    font-size: 14px;\n}\n.potato-title-extras .potato-collection-name {\n    color: #ddd;\n    font-weight: 600;\n}\n.potato-title-extras .potato-grade {\n    color: #fff !important;\n    background: var(--potato-grade-color);\n    border: 0;\n    padding: 1px 8px;\n    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);\n}\n.potato-effect-switch {\n    display: inline-flex;\n    align-items: stretch;\n    margin: 0;\n    color: var(--bs-purple, #8650ac);\n    font-size: 14px;\n}\n.potato-effect-switch > span {\n    padding: 2px 8px;\n    border: 1px solid #3a2b54;\n    border-right: 0;\n    border-radius: 5px 0 0 5px;\n}\n.potato-effects {\n    padding: 2px 4px;\n    border: 1px solid #3a2b54;\n    border-radius: 0 5px 5px 0;\n    background: #222;\n    color: #c79af0;\n    font-size: 14px;\n}\n\n/* Buttons: "View on" tiles, then square buttons */\n.potato-buttons {\n    display: flex;\n    flex-wrap: wrap;\n    align-items: flex-start;\n    gap: 5px;\n    margin-bottom: 1em;\n}\n.potato-viewon-list {\n    display: flex;\n    flex-wrap: wrap;\n    gap: 5px;\n    flex: 1 1 300px;\n}\n.potato-viewon {\n    display: inline-flex;\n    align-items: center;\n    gap: 7px;\n    height: 50px;\n    padding: 6px 10px 6px 8px;\n    border: 1px solid #494949;\n    border-radius: 4px;\n    background: #373737;\n    text-decoration: none !important;\n}\n.potato-viewon:hover {\n    background: #555;\n}\n.potato-viewon img {\n    width: 22px;\n    height: 22px;\n    border-radius: 4px;\n    object-fit: contain;\n}\n.potato-viewon > span {\n    display: flex;\n    flex-direction: column;\n}\n.potato-viewon-small {\n    color: #93d2ff;\n    font-size: 11px;\n    line-height: 1.1em;\n}\n.potato-viewon-name {\n    color: #eaeaea;\n    font-size: 17px;\n    line-height: 1.1em;\n}\n.potato-stock-buttons {\n    display: flex;\n    gap: 5px;\n    margin-left: auto;\n}\n.potato-square {\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    width: 50px;\n    height: 50px;\n    border: 0;\n    border-radius: 4px;\n    color: #fff !important;\n    font-size: 22px;\n    text-decoration: none !important;\n    cursor: pointer;\n}\n.potato-square:hover { filter: brightness(1.15); }\n.potato-square.is-red { background: var(--bs-danger, #dc3545); }\n.potato-square.is-grey { background: var(--bs-secondary, #6c757d); }\n.potato-square.is-blue { background: var(--bs-primary, #0d6efd); font-size: 28px; }\n\n/* Orders */\n.potato-orders-headers {\n    display: flex;\n    justify-content: space-between;\n    border-bottom: 1px solid #333;\n    margin-bottom: 5px;\n}\n.potato-orders-headers p,\n.potato-section-label {\n    margin: 0 0 0.4em;\n    font-size: 16px;\n    line-height: 1em;\n}\n.potato-section-label {\n    margin-top: 0.6em;\n}\n.potato-orders-row {\n    display: flex;\n    gap: 5px;\n    margin-bottom: 5px;\n}\n.potato-order {\n    position: relative;\n    display: flex;\n    flex: 1 1 0;\n    min-height: 70px;\n    border-radius: 5px;\n    padding: 3px 12px;\n    background: linear-gradient(45deg, #333, #3f3d3d);\n    box-shadow: -3px 3px 3px rgba(0, 0, 0, 0.35);\n}\n.potato-order-text {\n    flex: 1;\n    min-width: 0;\n}\n.potato-keys {\n    font-size: 1.5em;\n    font-weight: 600;\n    color: #ffedc1;\n}\n.potato-keys.is-usd { color: #55cc44; }\n.potato-metal {\n    color: lightgray;\n    font-weight: 600;\n}\n.potato-stock-count {\n    font-size: 12px;\n    color: #888;\n}\n.potato-strip {\n    width: 40px;\n    margin: -3px -12px -3px 8px;\n    border: 0;\n    border-left: 2px solid #000;\n    border-radius: 0 5px 5px 0;\n    writing-mode: vertical-rl;\n    font-size: 18px;\n    font-weight: 600;\n    color: #000;\n}\n.potato-strip.is-buy { background: var(--bs-warning, #ffc107); }\n.potato-strip.is-sell { background: var(--bs-success, #198754); color: #fff; }\n.potato-strip:disabled { cursor: not-allowed; }\n.potato-order.is-unavailable { filter: grayscale(1) brightness(0.7); }\n.potato-order.is-loading {\n    background: linear-gradient(90deg, #333 30%, #3f3f3f 50%, #333 70%);\n    background-size: 200%;\n    animation: potatoLoading 3s ease-in-out infinite;\n}\n@keyframes potatoLoading {\n    from { background-position: 200%; }\n    to { background-position: 0%; }\n}\n.potato-pill {\n    flex: 1 1 0;\n    padding: 4px;\n    border-radius: 5px;\n    background: linear-gradient(45deg, #333, #3f3d3d);\n    text-align: center;\n    font-weight: 600;\n    color: #bbb;\n}\n.potato-pill.is-good { color: #9cff78; }\n.potato-pill.is-warn { color: #ffa04d; }\n.potato-pill.is-bad { color: #ff8080; }\n.potato-pill.is-invalid { filter: grayscale(1) brightness(0.8); }\n.potato-cache-age {\n    font-size: 13px;\n    color: #888;\n}\n';
+  var style_default = '/* Item page, in the style of STN+ (yaboieeek, MIT). */\r\n.potato-hidden-stn-row {\r\n    display: none !important;\r\n}\r\n.potato-stn {\r\n    width: 100%;\r\n    max-width: 620px;\r\n    color: #a7a7a7;\r\n}\r\n\r\n/* Title extras: collection & grade, effect switcher */\r\n.potato-title-extras {\r\n    display: flex;\r\n    flex-wrap: wrap;\r\n    align-items: center;\r\n    gap: 8px;\r\n    margin: 0 0 10px;\r\n}\r\n.potato-title-extras .potato-collection {\r\n    margin: 0;\r\n    font-size: 14px;\r\n}\r\n.potato-title-extras .potato-collection-name {\r\n    color: #ddd;\r\n    font-weight: 600;\r\n}\r\n.potato-title-extras .potato-grade {\r\n    color: #fff !important;\r\n    background: var(--potato-grade-color);\r\n    border: 0;\r\n    padding: 1px 8px;\r\n    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);\r\n}\r\n.potato-effect-switch {\r\n    display: inline-flex;\r\n    align-items: stretch;\r\n    margin: 0;\r\n    color: var(--bs-purple, #8650ac);\r\n    font-size: 14px;\r\n}\r\n.potato-effect-switch > span {\r\n    padding: 2px 8px;\r\n    border: 1px solid #3a2b54;\r\n    border-right: 0;\r\n    border-radius: 5px 0 0 5px;\r\n}\r\n.potato-effects {\r\n    padding: 2px 4px;\r\n    border: 1px solid #3a2b54;\r\n    border-radius: 0 5px 5px 0;\r\n    background: #222;\r\n    color: #c79af0;\r\n    font-size: 14px;\r\n}\r\n\r\n/* Buttons: "View on" tiles, then square buttons */\r\n.potato-buttons {\r\n    display: flex;\r\n    flex-wrap: wrap;\r\n    align-items: flex-start;\r\n    gap: 5px;\r\n    margin-bottom: 1em;\r\n}\r\n.potato-viewon-list {\r\n    display: flex;\r\n    flex-wrap: wrap;\r\n    gap: 5px;\r\n    flex: 1 1 300px;\r\n}\r\n.potato-viewon {\r\n    display: inline-flex;\r\n    align-items: center;\r\n    gap: 7px;\r\n    height: 50px;\r\n    padding: 6px 10px 6px 8px;\r\n    border: 1px solid #494949;\r\n    border-radius: 4px;\r\n    background: #373737;\r\n    text-decoration: none !important;\r\n}\r\n.potato-viewon:hover {\r\n    background: #555;\r\n}\r\n.potato-viewon img {\r\n    width: 22px;\r\n    height: 22px;\r\n    border-radius: 4px;\r\n    object-fit: contain;\r\n}\r\n.potato-viewon > span {\r\n    display: flex;\r\n    flex-direction: column;\r\n}\r\n.potato-viewon-small {\r\n    color: #93d2ff;\r\n    font-size: 11px;\r\n    line-height: 1.1em;\r\n}\r\n.potato-viewon-name {\r\n    color: #eaeaea;\r\n    font-size: 17px;\r\n    line-height: 1.1em;\r\n}\r\n.potato-stock-buttons {\r\n    display: flex;\r\n    gap: 5px;\r\n    margin-left: auto;\r\n}\r\n.potato-square {\r\n    display: inline-flex;\r\n    align-items: center;\r\n    justify-content: center;\r\n    width: 50px;\r\n    height: 50px;\r\n    border: 0;\r\n    border-radius: 4px;\r\n    color: #fff !important;\r\n    font-size: 22px;\r\n    text-decoration: none !important;\r\n    cursor: pointer;\r\n}\r\n.potato-square:hover { filter: brightness(1.15); }\r\n.potato-square.is-red { background: var(--bs-danger, #dc3545); }\r\n.potato-square.is-grey { background: var(--bs-secondary, #6c757d); }\r\n\r\n/* Orders */\r\n.potato-orders-headers {\r\n    display: flex;\r\n    justify-content: space-between;\r\n    border-bottom: 1px solid #333;\r\n    margin-bottom: 5px;\r\n}\r\n.potato-orders-headers p,\r\n.potato-section-label {\r\n    margin: 0 0 0.4em;\r\n    font-size: 16px;\r\n    line-height: 1em;\r\n}\r\n.potato-section-label {\r\n    margin-top: 0.6em;\r\n}\r\n.potato-orders-row {\r\n    display: flex;\r\n    gap: 5px;\r\n    margin-bottom: 5px;\r\n}\r\n.potato-order {\r\n    position: relative;\r\n    display: flex;\r\n    flex: 1 1 0;\r\n    min-height: 70px;\r\n    border-radius: 5px;\r\n    padding: 3px 12px;\r\n    background: linear-gradient(45deg, #333, #3f3d3d);\r\n    box-shadow: -3px 3px 3px rgba(0, 0, 0, 0.35);\r\n}\r\n.potato-order-text {\r\n    flex: 1;\r\n    min-width: 0;\r\n}\r\n.potato-keys {\r\n    font-size: 1.5em;\r\n    font-weight: 600;\r\n    color: #ffedc1;\r\n}\r\n.potato-keys.is-usd { color: #55cc44; }\r\n.potato-metal {\r\n    color: lightgray;\r\n    font-weight: 600;\r\n}\r\n/* STN stock, buy limit and amount */\r\n.potato-stock-badge {\r\n    display: inline-block;\r\n    margin: 4px 0 2px;\r\n    padding: 2px 10px;\r\n    border-radius: 12px;\r\n    font-size: 14px;\r\n    font-weight: 600;\r\n}\r\n.potato-stock-badge b { font-size: 17px; }\r\n.potato-stock-badge.is-good { color: #8de07a; background: rgba(25, 135, 84, 0.22); }\r\n.potato-stock-badge.is-bad { color: #ff8080; background: rgba(220, 53, 69, 0.18); }\r\n.potato-stock-limit { color: #999; font-weight: 400; }\r\n.potato-qty-row {\r\n    display: flex;\r\n    flex-wrap: wrap;\r\n    align-items: center;\r\n    gap: 8px;\r\n    margin: 4px 0 4px;\r\n}\r\n.potato-qty {\r\n    display: inline-flex;\r\n    align-items: stretch;\r\n    height: 28px;\r\n    border: 1px solid #555;\r\n    border-radius: 5px;\r\n    overflow: hidden;\r\n    background: #222;\r\n}\r\n.potato-qty-btn,\r\n.potato-qty-max {\r\n    border: 0;\r\n    background: #444;\r\n    color: #eee;\r\n    font-weight: 700;\r\n    cursor: pointer;\r\n}\r\n.potato-qty-btn { width: 28px; font-size: 18px; line-height: 1; }\r\n.potato-qty-max { padding: 0 8px; font-size: 12px; text-transform: uppercase; border-left: 1px solid #555; }\r\n.potato-qty-btn:hover:not(:disabled),\r\n.potato-qty-max:hover { background: #5a5a5a; }\r\n.potato-qty-btn:disabled { color: #666; cursor: default; }\r\n.potato-qty-input {\r\n    width: 42px;\r\n    border: 0;\r\n    background: #222;\r\n    color: #fff;\r\n    font-weight: 700;\r\n    text-align: center;\r\n    -moz-appearance: textfield;\r\n}\r\n.potato-qty-input::-webkit-inner-spin-button,\r\n.potato-qty-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }\r\n.potato-qty-total {\r\n    color: #ffedc1;\r\n    font-weight: 600;\r\n    font-size: 14px;\r\n}\r\n\r\n/* Bots with stock */\r\n.potato-bots-list {\r\n    display: flex;\r\n    flex-wrap: wrap;\r\n    gap: 5px;\r\n    margin-bottom: 5px;\r\n}\r\n.potato-bot {\r\n    display: inline-flex;\r\n    align-items: center;\r\n    gap: 7px;\r\n    padding: 5px 6px 5px 10px;\r\n    border: 1px solid #1c5fb8;\r\n    border-radius: 5px;\r\n    background: linear-gradient(45deg, #0b5ed7, #1a73e8);\r\n    color: #fff;\r\n    font-weight: 600;\r\n    cursor: pointer;\r\n}\r\n.potato-bot:hover { filter: brightness(1.15); }\r\n.potato-bot i { font-size: 18px; }\r\n.potato-bot-count {\r\n    min-width: 24px;\r\n    padding: 0 6px;\r\n    border-radius: 10px;\r\n    background: rgba(0, 0, 0, 0.35);\r\n    text-align: center;\r\n}\r\n.potato-strip {\r\n    width: 40px;\r\n    margin: -3px -12px -3px 8px;\r\n    border: 0;\r\n    border-left: 2px solid #000;\r\n    border-radius: 0 5px 5px 0;\r\n    writing-mode: vertical-rl;\r\n    font-size: 18px;\r\n    font-weight: 600;\r\n    color: #000;\r\n}\r\n.potato-strip.is-buy { background: var(--bs-warning, #ffc107); }\r\n.potato-strip.is-sell { background: var(--bs-success, #198754); color: #fff; }\r\n.potato-strip:disabled { cursor: not-allowed; }\r\n.potato-order.is-unavailable { filter: grayscale(1) brightness(0.7); }\r\n.potato-order.is-loading {\r\n    background: linear-gradient(90deg, #333 30%, #3f3f3f 50%, #333 70%);\r\n    background-size: 200%;\r\n    animation: potatoLoading 3s ease-in-out infinite;\r\n}\r\n@keyframes potatoLoading {\r\n    from { background-position: 200%; }\r\n    to { background-position: 0%; }\r\n}\r\n.potato-pill {\r\n    flex: 1 1 0;\r\n    padding: 4px;\r\n    border-radius: 5px;\r\n    background: linear-gradient(45deg, #333, #3f3d3d);\r\n    text-align: center;\r\n    font-weight: 600;\r\n    color: #bbb;\r\n}\r\n.potato-pill.is-good { color: #9cff78; }\r\n.potato-pill.is-warn { color: #ffa04d; }\r\n.potato-pill.is-bad { color: #ff8080; }\r\n.potato-pill.is-invalid { filter: grayscale(1) brightness(0.8); }\r\n.potato-cache-age {\r\n    font-size: 13px;\r\n    color: #888;\r\n}\r\n';
 
   // scripts/stn-classifieds/src/main.js
   addStyle(style_default, "potato-stn");
