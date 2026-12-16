@@ -55,7 +55,8 @@ async function buildAndSendOffer() {
     theirInventory = theirInventory.map(item => ({ ...item, name: normalizeName(item.name) }));
 
     if (!params.has("tscript_id")) {
-        const neededItemName = decodeURIComponent(decodeURIComponent(params.get("tscript_name"))).replace("u0023", "#");
+        // normalized like the inventories: classic backpack.tf sends "The Head Prize", Steam's name loses the "The"
+        const neededItemName = normalizeName(decodeURIComponent(decodeURIComponent(params.get("tscript_name"))).replace("u0023", "#"));
         const currencyString = params.get("tscript_price");
         const requestedCount = parseInt(params.get("tscript_count") || "1", 10);
         const strangeParts = params.get("tscript_strangeParts")?.split(',').filter(Boolean) || [];
@@ -93,7 +94,7 @@ async function buildAndSendOffer() {
             }
         }
 
-        if (!neededItems) return throwError(OfferError.ITEM_NOT_FOUND, "[Buy Order]: Could not find item in your inventory.");
+        if (neededItems.length === 0) return throwError(OfferError.ITEM_NOT_FOUND, "[Buy Order]: Could not find item in your inventory.");
 
         let actualCount = neededItems.length;
         if (requestedCount == actualCount) {
@@ -138,7 +139,7 @@ async function buildAndSendOffer() {
 
     } else {
         const itemId = params.get("tscript_id");
-        const itemName = decodeURIComponent(decodeURIComponent(params.get("tscript_name"))).replace("u0023", "#");
+        const itemName = normalizeName(decodeURIComponent(decodeURIComponent(params.get("tscript_name"))).replace("u0023", "#"));
         const currencyString = params.get("tscript_price");
         const requestedCount = parseInt(params.get("tscript_count") || "1", 10);
         const strangeParts = params.get("tscript_strangeParts")?.split(',').filter(Boolean) || [];
@@ -180,7 +181,7 @@ async function buildAndSendOffer() {
             }
         }
 
-        if (!neededItems) return throwError(OfferError.ITEM_SOLD, "[Sell Order]: Item(-s) has already been sold.");
+        if (neededItems.length === 0) return throwError(OfferError.ITEM_SOLD, "[Sell Order]: Item(-s) has already been sold.");
 
         let actualCount = neededItems.length;
         if (actualCount == requestedCount) {

@@ -1717,7 +1717,7 @@
     }));
     theirInventory = theirInventory.map((item) => ({ ...item, name: normalizeName(item.name) }));
     if (!params.has("tscript_id")) {
-      const neededItemName = decodeURIComponent(decodeURIComponent(params.get("tscript_name"))).replace("u0023", "#");
+      const neededItemName = normalizeName(decodeURIComponent(decodeURIComponent(params.get("tscript_name"))).replace("u0023", "#"));
       const currencyString = params.get("tscript_price");
       const requestedCount = parseInt(params.get("tscript_count") || "1", 10);
       const strangeParts = params.get("tscript_strangeParts")?.split(",").filter(Boolean) || [];
@@ -1749,7 +1749,7 @@
           neededItems.push(itemsByName[i]);
         }
       }
-      if (!neededItems) return throwError(OfferError.ITEM_NOT_FOUND, "[Buy Order]: Could not find item in your inventory.");
+      if (neededItems.length === 0) return throwError(OfferError.ITEM_NOT_FOUND, "[Buy Order]: Could not find item in your inventory.");
       let actualCount = neededItems.length;
       if (requestedCount == actualCount) {
         console.log(`[Buy Order]: Requested ${requestedCount}, Found ${actualCount}`);
@@ -1786,7 +1786,7 @@
       if (alert_partial_offer && actualCount < requestedCount) window.alert(`[One-Click-Offer]: Only ${actualCount} of ${requestedCount} items could be added (not enough items, or the currency could not be balanced).`);
     } else {
       const itemId = params.get("tscript_id");
-      const itemName = decodeURIComponent(decodeURIComponent(params.get("tscript_name"))).replace("u0023", "#");
+      const itemName = normalizeName(decodeURIComponent(decodeURIComponent(params.get("tscript_name"))).replace("u0023", "#"));
       const currencyString = params.get("tscript_price");
       const requestedCount = parseInt(params.get("tscript_count") || "1", 10);
       const strangeParts = params.get("tscript_strangeParts")?.split(",").filter(Boolean) || [];
@@ -1820,7 +1820,7 @@
           neededItems.push(itemsByName[i]);
         }
       }
-      if (!neededItems) return throwError(OfferError.ITEM_SOLD, "[Sell Order]: Item(-s) has already been sold.");
+      if (neededItems.length === 0) return throwError(OfferError.ITEM_SOLD, "[Sell Order]: Item(-s) has already been sold.");
       let actualCount = neededItems.length;
       if (actualCount == requestedCount) {
         console.log(`[Sell Order]: Requested ${requestedCount}, Found ${actualCount}`);
