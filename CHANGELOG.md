@@ -2,6 +2,14 @@
 
 Each script has its own version (shown in Tampermonkey). Entries are grouped by date.
 
+## 2026-12-17
+
+### Backpack.tf One-Click Offer 4.0.1
+- Fixed: buy orders on classic backpack.tf for items whose name starts with "The" (e.g. The Head
+  Prize) failed with "Could not balance currencies". The item is now found in your inventory.
+- A missing item now says "Could not find item in your inventory" (or "already sold") instead of
+  the currency error.
+
 ## 2026-12-16 — after the first live tests
 
 ### Backpack.tf Classifieds 1.1.0

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         = Potato = Backpack.tf One-Click Offer
 // @namespace    https://github.com/levanitark/potato-scripts
-// @version      4.0.0
+// @version      4.0.1
 // @description  Adds a button to backpack.tf listings that builds and sends the trade offer for you.
 // @author       Potato
 // @homepageURL  https://github.com/levanitark/potato-scripts#bptf-one-click-offer

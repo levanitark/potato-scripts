@@ -1,6 +1,6 @@
 export default {
     name: "= Potato = Backpack.tf One-Click Offer",
-    version: "4.0.0",
+    version: "4.0.1",
     description: "Adds a button to backpack.tf listings that builds and sends the trade offer for you.",
     match: [
         "*://backpack.tf/profiles/*",
