@@ -1,0 +1,120 @@
+/* Steam's dark market look. */
+.potato-market-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 6px 6px;
+    cursor: default;
+}
+.potato-market-tag,
+.potato-market-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 6px;
+    border-radius: 3px;
+    background: rgba(103, 193, 245, 0.15);
+    color: #67c1f5 !important;
+    font-size: 11px;
+    line-height: 16px;
+    text-decoration: none !important;
+    white-space: nowrap;
+    border: 0;
+    cursor: pointer;
+}
+.potato-market-tag:hover,
+.potato-market-btn:hover {
+    background: rgba(103, 193, 245, 0.3);
+    color: #fff !important;
+}
+.potato-market-tag.is-effect { background: rgba(134, 80, 172, 0.35); color: #e3c8ff !important; cursor: default; }
+.potato-market-tag.is-info { background: rgba(255, 255, 255, 0.08); color: #c6d4df !important; cursor: default; }
+.potato-market-tag.is-gold { background: rgba(255, 215, 0, 0.18); color: #ffd700 !important; }
+.potato-market-price {
+    margin-left: auto;
+    text-align: right;
+    font-size: 11px;
+    line-height: 14px;
+}
+.potato-keys { color: #ffd700; font-weight: bold; }
+.potato-keys-fees, .potato-keys-ref { color: #8f98a0; }
+
+.potato-market-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.25);
+    color: #c6d4df;
+    font-size: 12px;
+}
+.potato-market-label { color: #8f98a0; font-size: 12px; }
+.potato-market-buttons { display: flex; flex-wrap: wrap; gap: 4px; }
+.potato-market-navigator {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.potato-market-navigator select {
+    background: #32353c;
+    color: #c6d4df;
+    border: 1px solid #4b4e56;
+    border-radius: 3px;
+    padding: 2px 4px;
+    font-size: 12px;
+}
+.potato-market-navigator label { display: inline-flex; align-items: center; gap: 3px; }
+
+#potato-market-gear {
+    position: fixed;
+    right: 14px;
+    bottom: 14px;
+    z-index: 9999;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 0;
+    background: #2a475e;
+    color: #c6d4df;
+    font-size: 18px;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+#potato-market-settings {
+    position: fixed;
+    right: 14px;
+    bottom: 56px;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 300px;
+    padding: 12px;
+    border-radius: 4px;
+    background: #1b2838;
+    color: #c6d4df;
+    font-size: 12px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+}
+#potato-market-settings input[type="text"] {
+    background: #32353c;
+    color: #fff;
+    border: 1px solid #4b4e56;
+    padding: 3px 5px;
+}
+#potato-market-settings hr { width: 100%; border: 0; border-top: 1px solid #2a475e; }
+.potato-market-settings-title { font-weight: bold; font-size: 13px; }
+.potato-market-settings-buttons { display: flex; gap: 6px; margin-top: 6px; }
+.potato-market-settings-buttons button {
+    flex: 1;
+    padding: 4px;
+    border: 0;
+    border-radius: 3px;
+    background: #2a475e;
+    color: #fff;
+    cursor: pointer;
+}
+.potato-hidden { display: none !important; }

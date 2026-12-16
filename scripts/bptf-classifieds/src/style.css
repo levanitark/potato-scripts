@@ -1,0 +1,133 @@
+/* Site buttons: same look as backpack.tf's .price-box, in their own row. */
+.potato-site-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    width: 100%;
+    margin-top: 4px;
+}
+.potato-site-links .price-box {
+    margin: 0 !important;
+}
+.potato-site-link .icon img {
+    width: 28px;
+    height: 28px;
+    border-radius: 5px;
+    object-fit: contain;
+}
+.potato-site-caption {
+    font-size: 10px !important;
+    color: #54748b !important;
+}
+.potato-site-name {
+    font-size: 15px !important;
+    color: #555 !important;
+}
+.potato-site-settings {
+    border: 0;
+    background: transparent;
+    color: #888;
+    min-width: 0 !important;
+    padding: 0 8px !important;
+}
+.potato-site-settings-panel {
+    position: fixed;
+    top: 80px;
+    right: 20px;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 14px;
+    background: #fff;
+    color: #333;
+    border-radius: 4px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+.potato-site-settings-panel label {
+    font-weight: normal;
+    margin: 0;
+}
+.potato-panel-title {
+    font-weight: bold;
+    margin-bottom: 4px;
+}
+
+/* Effect & quality picker */
+.potato-picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 8px 0 4px;
+}
+.potato-picker select.form-control,
+.potato-picker input.form-control {
+    width: auto;
+    display: inline-block;
+}
+.potato-picker-label {
+    font-weight: bold;
+}
+.potato-picker-check {
+    font-weight: normal;
+    margin: 0;
+    white-space: nowrap;
+}
+.potato-effect-picker {
+    position: relative;
+    flex: 1 1 220px;
+}
+.potato-effect-search {
+    width: 100% !important;
+}
+.potato-effect-list {
+    position: absolute;
+    z-index: 1000;
+    top: 100%;
+    left: 0;
+    right: 0;
+    max-height: 360px;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 2px;
+    padding: 4px;
+    background: #fff;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+.potato-effect-list[hidden] {
+    display: none;
+}
+.potato-effect {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 4px;
+    border-radius: 3px;
+    color: #666;
+    font-size: 12px;
+    text-decoration: none !important;
+}
+.potato-effect:hover {
+    background: #eef3f7;
+}
+.potato-effect img {
+    width: 32px;
+    height: 32px;
+    background: #8650ac;
+    border-radius: 3px;
+}
+.potato-effect.is-listed {
+    color: #8650ac;
+    font-weight: bold;
+}
+.potato-effect.is-current {
+    outline: 2px solid #8650ac;
+}
+.potato-effect-empty {
+    padding: 6px;
+    color: #999;
+}

@@ -1,0 +1,31 @@
+.potato-full-price {
+    display: none;
+}
+
+.potato-full-prices .potato-full-price-tag {
+    height: auto !important;
+    min-height: 0 !important;
+    width: auto !important;
+    padding: 1px 3px !important;
+    line-height: 1.2 !important;
+    display: flex !important;
+    align-items: flex-end;
+    gap: 3px;
+}
+
+.potato-full-prices .potato-full-price-tag > span:not(.potato-full-price) {
+    display: none !important;
+}
+
+.potato-full-prices .potato-full-price-tag > .fa {
+    align-self: center;
+    font-size: 7px;
+}
+
+.potato-full-prices .potato-full-price {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}

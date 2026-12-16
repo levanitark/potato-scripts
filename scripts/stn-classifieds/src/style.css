@@ -1,0 +1,82 @@
+.potato-stn-panel {
+    margin-top: 1rem;
+    padding: 10px 12px;
+    border: 1px solid #3a2b54;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.25);
+    max-width: 640px;
+}
+.potato-stn-title {
+    font-weight: bold;
+    margin-bottom: 6px;
+}
+.potato-stn-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 8px;
+}
+.potato-stn-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #2b2f36;
+    color: #ddd !important;
+    border: 1px solid #444;
+}
+.potato-stn-link:hover {
+    background: #3a404a;
+}
+.potato-stn-link img {
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+}
+.potato-stn-orders {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+.potato-stn-orders th,
+.potato-stn-orders td {
+    padding: 3px 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    text-align: left;
+}
+.potato-stn-orders thead th {
+    color: #9aa;
+    font-weight: normal;
+}
+.potato-stn-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}
+.potato-stn-pill {
+    padding: 1px 8px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.08);
+    font-size: 0.8rem;
+}
+.potato-stn-pill.is-good { color: #9cff78; }
+.potato-stn-pill.is-warn { color: #ffa04d; }
+.potato-stn-pill.is-bad { color: #ff8080; }
+.potato-stn-note {
+    margin-top: 4px;
+    color: #55cc44;
+    font-size: 0.85rem;
+}
+.potato-stn-loading {
+    color: #999;
+    font-style: italic;
+}
+.potato-stn-effect-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 0;
+}
+.potato-stn-effects {
+    width: auto;
+}

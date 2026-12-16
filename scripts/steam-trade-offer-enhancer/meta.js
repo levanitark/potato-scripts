@@ -1,0 +1,25 @@
+export default {
+    name: "= Potato = Steam TF2 Trade Offer Enhancer",
+    version: "1.0.0",
+    description: "Enhances Steam trade offers for TF2: keys/metal balance for both sides, quick add/clear items, offer summaries, effect icons and borders, backpack.tf links. Also touches backpack.tf profiles and classifieds.",
+    match: [
+        "https://steamcommunity.com/tradeoffer/*",
+        "https://steamcommunity.com/id/*",
+        "https://steamcommunity.com/profiles/*",
+        "*://backpack.tf/stats/*",
+        "*://backpack.tf/classifieds*",
+        "*://backpack.tf/id/*",
+        "*://backpack.tf/profiles/*",
+        "*://www.backpack.tf/stats/*",
+        "*://www.backpack.tf/classifieds*",
+        "*://www.backpack.tf/id/*",
+        "*://www.backpack.tf/profiles/*",
+    ],
+    grant: ["GM_addStyle", "GM_getValue", "GM_setValue", "unsafeWindow"],
+    runAt: "document-end",
+    credits: [
+        "Includes Steam Trade Offer Enhancer, Copyright (c) 2019 Julia Rose (MIT), https://github.com/juliarose/steam-trade-offer-enhancer",
+        "fork of Copyright (c) 2015 Michael Scholtz (MIT), https://github.com/scholtzm/steam-trade-offer-enhancer",
+        "Currency balance panel from One-Click Offer, Copyright (c) 2026 Zubenko Maxim (MIT)",
+    ],
+};

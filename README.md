@@ -1,0 +1,527 @@
+<p align="center">
+  <img src="assets/potato.png" alt="Potato" width="120">
+</p>
+
+<h1 align="center">Potato Scripts</h1>
+
+<p align="center">
+  Userscripts for Team Fortress 2 trading on backpack.tf, Steam and STN.tf.<br>
+  Seven scripts, one repo, all named <code>= Potato = …</code>.
+</p>
+
+<p align="center">
+  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue">
+  <img alt="Tampermonkey" src="https://img.shields.io/badge/Tampermonkey-required-00485b">
+  <img alt="TF2" src="https://img.shields.io/badge/Team_Fortress_2-orange">
+  <img alt="backpack.tf" src="https://img.shields.io/badge/backpack.tf-3a6ea5">
+  <img alt="Steam" src="https://img.shields.io/badge/steam-1b2838?logo=steam">
+</p>
+
+> 📸 **Screenshot:** a collage or one wide shot showing several scripts at work (e.g. a backpack.tf stats page with site buttons + a Steam market listing with keys prices) → save as `docs/images/hero.png`
+<!-- <p align="center"><img src="docs/images/hero.png" alt="Potato Scripts in action" width="800"></p> -->
+
+---
+
+## Contents
+
+- [The scripts](#the-scripts)
+- [Which script runs where](#which-script-runs-where)
+- [Installing](#installing)
+- [Coming from the old One-Click Offer](#coming-from-the-old-one-click-offer)
+- Scripts:
+  [One-Click Offer](#bptf-one-click-offer) ·
+  [Classifieds](#bptf-classifieds) ·
+  [Full Price Tags](#bptf-full-price-tags) ·
+  [STN.tf Classifieds](#stn-classifieds) ·
+  [Steam Market Helper](#steam-market-helper) ·
+  [Trade Offer Enhancer](#steam-trade-offer-enhancer) ·
+  [Compact Trade/History](#steam-compact-history)
+- [Screenshot checklist](#screenshot-checklist)
+- [Development](#development)
+- [Adding a new script](#adding-a-new-script)
+- [Credits and licenses](#credits-and-licenses)
+- [Disclaimer](#disclaimer)
+
+## The scripts
+
+| Script | What it does | Install |
+|---|---|---|
+| **= Potato = Backpack.tf One-Click Offer** | A button on backpack.tf listings that builds and sends the trade offer for you, with change and the right items. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/bptf-one-click-offer.user.js) |
+| **= Potato = Backpack.tf Classifieds** | On every backpack.tf item page: buttons to Marketplace.tf, STN.tf, Mannco.store, Gladiator.tf, Next snapshots and Archivist; the item's collection and grade; an effect & quality picker. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/bptf-classifieds.user.js) |
+| **= Potato = Backpack.tf Full Price Tags** | Shows the real listing price (`20 keys` / `30 ref`) on item images instead of the rounded `20.46 keys`. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/bptf-full-price-tags.user.js) |
+| **= Potato = STN.tf Classifieds** | On STN.tf item pages: backpack.tf's best buy and sell orders next to STN's prices, buyer stability, collection & grade, an effect switcher and links to every other site. On bot pages: links on each item. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/stn-classifieds.user.js) |
+| **= Potato = Steam Market Helper** | On Steam's new Community Market: site buttons, unusual effect, killstreak sheen and killstreaker, Fabricator parts and the price in keys on every listing; PriceDB buttons and a quick navigator. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/steam-market-helper.user.js) |
+| **= Potato = Steam TF2 Trade Offer Enhancer** | Better TF2 trade offers: both sides' keys and metal, quick add/clear items, offer summaries, effect icons and borders. Also adds totals and helpers on backpack.tf. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/steam-trade-offer-enhancer.user.js) |
+| **= Potato = Steam Compact Trade/History** | Collapses identical items in Steam trade history and inventory history into one entry with a count (`57 × Refined Metal`). | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/steam-compact-history.user.js) |
+
+Each script is independent: install only the ones you want. Every script updates itself through
+Tampermonkey.
+
+## Which script runs where
+
+Some scripts touch more than one site. For example, Trade Offer Enhancer is mostly about Steam
+trade offers but also runs on backpack.tf.
+
+| Script | backpack.tf | next.backpack.tf | Steam trade offers | Steam profile / inventory | Steam trade & inventory history | Steam Market | stntrading.eu |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| One-Click Offer | ✅ profiles, stats, classifieds | ✅ | ✅ new offer page | | | | |
+| Classifieds | ✅ stats pages | | | | | | |
+| Full Price Tags | ✅ all pages | | | | | | |
+| STN.tf Classifieds | | | | | | | ✅ item & bot pages |
+| Steam Market Helper | | | | | | ✅ listings & search | |
+| Trade Offer Enhancer | ✅ profiles, stats, classifieds | | ✅ all offer pages | ✅ | | | |
+| Compact Trade/History | | | | | ✅ | | |
+
+Scripts that load data from other sites ask Tampermonkey for permission the first time
+(`@connect`):
+
+| Script | Talks to |
+|---|---|
+| STN.tf Classifieds | backpack.tf, pricedb.io, schema.autobot.tf |
+| Steam Market Helper | pricedb.io, backpack.tf, schema.autobot.tf |
+
+Choose **Always allow domain** when Tampermonkey asks.
+
+## Installing
+
+1. Install [Tampermonkey](https://www.tampermonkey.net/) for Chrome, Edge or Firefox.
+   Greasemonkey and Violentmonkey are not tested.
+2. **Chrome / Edge:** open `chrome://extensions`, turn on **Developer mode** (top right), then open
+   Tampermonkey's **Details** and turn on **Allow User Scripts**. Without this, Chrome does not run
+   any userscript.
+3. Click **Install** in the [table above](#the-scripts) for each script you want, then click
+   **Install** in Tampermonkey.
+4. Open the page the script is for and reload it.
+
+> 📸 **Screenshot:** Tampermonkey's dashboard with all seven `= Potato =` scripts installed and their potato icons → save as `docs/images/tampermonkey-dashboard.png`
+<!-- ![Tampermonkey dashboard](docs/images/tampermonkey-dashboard.png) -->
+
+## Coming from the old One-Click Offer
+
+The old **One-Click Offer** script did three jobs. They are now three scripts:
+
+| Old feature | New script |
+|---|---|
+| Send-offer button on backpack.tf and next.backpack.tf, settings, Fast Sell, wallpaper | [One-Click Offer](#bptf-one-click-offer) |
+| Keys and metal balance panel on trade offers | [Trade Offer Enhancer](#steam-trade-offer-enhancer) |
+| Grouped trade history and inventory history | [Compact Trade/History](#steam-compact-history) |
+
+1. In Tampermonkey, **remove the old One-Click Offer** script. If you keep it, buttons and panels
+   show up twice.
+2. Install the three new scripts.
+3. The new scripts have new names, so Tampermonkey stores their settings separately. Open
+   backpack.tf → your user menu → **⚙️ One Click Offer** and enter your API keys again.
+
+---
+
+<a id="bptf-one-click-offer"></a>
+## 🥔 Backpack.tf One-Click Offer
+
+Adds a blue button to backpack.tf listings. Click it and the trade offer is built and sent for
+you, as the listing describes: the right items, keys and metal, with change when needed.
+
+**Runs on:** backpack.tf profiles, stats, classifieds and `/u/` pages, next.backpack.tf, and
+Steam's new trade offer page (where it fills in and sends the offer).
+
+### Features
+
+- A send-offer button on buy and sell orders, on classic [backpack.tf](https://backpack.tf) and on
+  [next.backpack.tf](https://next.backpack.tf).
+- Handles almost every buy and sell order, including items with attached parts, half-scrap prices
+  and several items at once (choose how many on next.backpack.tf).
+- Makes change, and avoids putting the same items in two offers.
+- If not all requested items fit, the offer is sent with fewer and an alert tells you how many.
+- **Fast Sell:** creates a sell listing through the backpack.tf API when the site is slow.
+- **Wallpaper:** your own image or GIF as the backpack.tf background, with an opacity setting.
+- DOM attributes (`data-one-click-offer-status`, `-error-id`, `-error-message`, `-count`) so other
+  scripts can read what happened.
+
+> 📸 **Screenshot:** a backpack.tf classifieds page with the blue One-Click Offer buttons on sell and buy orders → save as `docs/images/bptf-one-click-offer/buttons-classic.png`
+<!-- ![One-Click Offer buttons on backpack.tf](docs/images/bptf-one-click-offer/buttons-classic.png) -->
+
+> 📸 **Screenshot:** the same buttons on next.backpack.tf, with the quantity selector → save as `docs/images/bptf-one-click-offer/buttons-next.png`
+<!-- ![One-Click Offer buttons on next.backpack.tf](docs/images/bptf-one-click-offer/buttons-next.png) -->
+
+> 📸 **Screenshot:** the Steam trade offer page while the offer is being filled in and sent → save as `docs/images/bptf-one-click-offer/sending-offer.png`
+<!-- ![Sending the offer](docs/images/bptf-one-click-offer/sending-offer.png) -->
+
+### Settings
+
+backpack.tf → your user menu → **⚙️ One Click Offer**:
+
+| Setting | What it is for |
+|---|---|
+| Steam API Key | Optional. Lets the script check your own items more reliably. Get one at [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey). |
+| backpack.tf API Key / Token | Needed for Fast Sell. Get them at [backpack.tf/developer](https://backpack.tf/developer). |
+| Wallpaper, opacity | Background image or GIF and how see-through the page is. |
+
+> 📸 **Screenshot:** the open ⚙️ One Click Offer settings panel (blur or hide your keys!) → save as `docs/images/bptf-one-click-offer/settings.png`
+<!-- ![One-Click Offer settings](docs/images/bptf-one-click-offer/settings.png) -->
+
+Your keys stay in Tampermonkey's storage on your computer. They are sent only to Steam and
+backpack.tf.
+
+---
+
+<a id="bptf-classifieds"></a>
+## 🥔 Backpack.tf Classifieds
+
+Extra tools on backpack.tf item pages (`/stats/...`), for **every** item: hats, weapons, taunts,
+skins, tools, Unusuals or not.
+
+**Runs on:** `backpack.tf/stats/*`.
+
+### Features
+
+- **Site buttons** next to backpack.tf's own price boxes: Marketplace.tf, STN.tf, Mannco.store,
+  Gladiator.tf, Next snapshots and Archivist.tf. Each opens the same item, with the same quality,
+  effect, killstreak, australium and craftability. A site with no page for that kind of item gets
+  no button. If backpack.tf already shows a Marketplace.tf box, no second one is added.
+- **Choose your buttons:** the ⚙ button (or Tampermonkey menu → **Choose site buttons**) hides
+  the sites you don't use.
+- **Collection and grade** under the item name, in the grade's color, for example
+  `📦 Gun Mettle Collection · Mercenary Grade`.
+- **Effect & quality picker** under the item header:
+  - quality list, a Strange checkbox and Craftable / Non-Craftable;
+  - a searchable grid of every Unusual effect for that kind of item (hat, weapon or taunt effects),
+    with particle images. Effects that have a page on backpack.tf are marked and listed first.
+  - Pick one and you go to that item's page.
+
+> 📸 **Screenshot:** an Unusual hat's stats page showing the site buttons row next to the price boxes → save as `docs/images/bptf-classifieds/site-buttons.png`
+<!-- ![Site buttons](docs/images/bptf-classifieds/site-buttons.png) -->
+
+> 📸 **Screenshot:** a non-Unusual item (e.g. a Strange weapon) with its site buttons, to show it works for every item → save as `docs/images/bptf-classifieds/site-buttons-strange.png`
+<!-- ![Site buttons on a Strange weapon](docs/images/bptf-classifieds/site-buttons-strange.png) -->
+
+> 📸 **Screenshot:** the collection & grade line under the item name (a collection item such as a war paint or a case cosmetic) → save as `docs/images/bptf-classifieds/collection-grade.png`
+<!-- ![Collection and grade](docs/images/bptf-classifieds/collection-grade.png) -->
+
+> 📸 **Screenshot:** the effect & quality picker with the search box used (e.g. "burn") → save as `docs/images/bptf-classifieds/effect-picker.png`
+<!-- ![Effect and quality picker](docs/images/bptf-classifieds/effect-picker.png) -->
+
+> 📸 **Screenshot:** the "choose site buttons" settings panel → save as `docs/images/bptf-classifieds/choose-sites.png`
+<!-- ![Choose site buttons](docs/images/bptf-classifieds/choose-sites.png) -->
+
+---
+
+<a id="bptf-full-price-tags"></a>
+## 🥔 Backpack.tf Full Price Tags
+
+backpack.tf rounds listing prices on item images to one number (`20.46 keys`). This script shows
+the real price instead, the way the seller wrote it:
+
+```
+20.46 keys   →   20 keys
+                 30 ref
+```
+
+**Runs on:** all of backpack.tf (classifieds, stats pages, profiles).
+
+### Features
+
+- Exact keys and ref on every listing tag, also on listings loaded later.
+- Tampermonkey menu → **Toggle full price tags** turns it off and on without reinstalling.
+
+> 📸 **Screenshot:** a classifieds page before (rounded tags) and after (keys + ref tags), side by side → save as `docs/images/bptf-full-price-tags/before-after.png`
+<!-- ![Full price tags, before and after](docs/images/bptf-full-price-tags/before-after.png) -->
+
+---
+
+<a id="stn-classifieds"></a>
+## 🥔 STN.tf Classifieds
+
+STN+ for **every** item on [STN.tf](https://stntrading.eu), not only Unusuals, with the same links
+and item info as Backpack.tf Classifieds.
+
+**Runs on:** `stntrading.eu/item/tf2/*` (item pages) and `stntrading.eu/buy/*` (bot pages).
+
+### Item pages
+
+- **backpack.tf orders next to STN's prices:** best sell order, best buy order and how many sellers,
+  in a table with STN's buy and sell prices, so you see at once where the better deal is.
+- **Buyer stability:** how close the top backpack.tf buy orders are to each other. Buy orders with
+  expensive parts or paints are skipped, because they would skew the result.
+- **Marketplace.tf price in keys** (Marketplace shows dollars).
+- **Effect switcher** for Unusuals: jump to the same hat with another effect.
+- **Collection and grade** under the item name.
+- **Buttons** to backpack.tf stats, backpack.tf classifieds, Marketplace.tf, Mannco.store,
+  Gladiator.tf, Next snapshots, Archivist.tf and the Steam Market.
+- backpack.tf data is cached for 30 minutes per item; the table shows how old it is.
+
+> 📸 **Screenshot:** an STN item page with the STN vs backpack.tf orders table, stability and sellers pills → save as `docs/images/stn-classifieds/orders-table.png`
+<!-- ![STN vs backpack.tf orders](docs/images/stn-classifieds/orders-table.png) -->
+
+> 📸 **Screenshot:** the buttons panel and collection & grade line on an STN item page → save as `docs/images/stn-classifieds/links-collection.png`
+<!-- ![Links and collection](docs/images/stn-classifieds/links-collection.png) -->
+
+> 📸 **Screenshot:** the effect switcher open on an Unusual hat → save as `docs/images/stn-classifieds/effect-switcher.png`
+<!-- ![Effect switcher](docs/images/stn-classifieds/effect-switcher.png) -->
+
+### Bot pages
+
+- backpack.tf and Marketplace.tf links in each item's tooltip.
+- Tampermonkey menu → **Switch tooltip buttons position** puts the links at the top or bottom of the
+  tooltip.
+- Tampermonkey menu → **Clear cached item lookups** if a link points to the wrong item after a TF2
+  update.
+
+> 📸 **Screenshot:** an STN bot page with an item tooltip showing the backpack.tf / Marketplace.tf links → save as `docs/images/stn-classifieds/bot-tooltip.png`
+<!-- ![Bot page tooltip links](docs/images/stn-classifieds/bot-tooltip.png) -->
+
+---
+
+<a id="steam-market-helper"></a>
+## 🥔 Steam Market Helper
+
+TF2 tools for Steam's **new** Community Market (the redesigned, card-style market). It is a rebuild
+of [scm-helper](https://github.com/matthew44123/scm-helper), which stopped working when Steam
+replaced the market.
+
+**Runs on:** `steamcommunity.com/market/*` (TF2 listing pages and search results).
+
+### On every listing (grid and list view)
+
+- **Site buttons:** BPTF (backpack.tf stats), CLS (backpack.tf classifieds), STN, MCS
+  (Mannco.store) and MP (Marketplace.tf). For Unusuals they open the page for **that listing's
+  effect**.
+- **Unusual effect** name.
+- **Killstreak sheen** (with its color) and **killstreaker** (Fire Horns and Tornado highlighted).
+- **Fabricators:** how many parts were already added (`-12 B -2 P`), highlighted when it's a lot.
+- **Price in keys:** `≈ 12.40 keys`, and `≈ 10.79 keys after fees` (what the seller gets after
+  Steam's 13%). Optionally `≈ keys + ref`.
+
+### On the item
+
+- **PriceDB** button for the item, plus:
+  - **Naked:** the same item without festivizer and killstreak;
+  - **War Paint:** the War Paint of a skin;
+  - **Kit stats:** the killstreak kit of a killstreak weapon, kit or Fabricator on backpack.tf.
+- The same site buttons, and the item's **collection and grade**.
+- **Quick navigator:** change Strange, Festivized, quality, killstreak tier, wear, the weapon of a
+  War Paint skin, or Kit ↔ Fabricator, and jump to that market page.
+
+### On search results
+
+- Site buttons and the price in keys on each result.
+
+> 📸 **Screenshot:** a listing page (grid view) of an Unusual hat with the site buttons, effect and keys price on each card → save as `docs/images/steam-market-helper/listings-grid.png`
+<!-- ![Listings in grid view](docs/images/steam-market-helper/listings-grid.png) -->
+
+> 📸 **Screenshot:** the same in list view → save as `docs/images/steam-market-helper/listings-list.png`
+<!-- ![Listings in list view](docs/images/steam-market-helper/listings-list.png) -->
+
+> 📸 **Screenshot:** a Professional Killstreak weapon's listings showing sheen and killstreaker tags → save as `docs/images/steam-market-helper/killstreak.png`
+<!-- ![Killstreak sheen and killstreaker](docs/images/steam-market-helper/killstreak.png) -->
+
+> 📸 **Screenshot:** a Kit Fabricator's listings showing the prefilled-parts tag → save as `docs/images/steam-market-helper/fabricator.png`
+<!-- ![Fabricator parts](docs/images/steam-market-helper/fabricator.png) -->
+
+> 📸 **Screenshot:** the item panel above the price chart: PriceDB / Naked / War Paint / Kit stats buttons, collection & grade and the quick navigator → save as `docs/images/steam-market-helper/item-panel.png`
+<!-- ![Item panel and navigator](docs/images/steam-market-helper/item-panel.png) -->
+
+> 📸 **Screenshot:** search results with site buttons and keys prices → save as `docs/images/steam-market-helper/search.png`
+<!-- ![Search results](docs/images/steam-market-helper/search.png) -->
+
+### Settings
+
+The ⚙ button at the bottom right of the market (or Tampermonkey menu → **Market Helper settings**):
+
+| Setting | Default |
+|---|---|
+| Key price in your wallet currency | Empty = the Steam market's current lowest key price, refreshed every 3 hours |
+| Ref per key | Empty = the key price from pricedb.io |
+| Show ≈ keys / after fees / keys + ref | on / on / off |
+| Site buttons on each listing | on |
+| Killstreak / Fabricator tags | on |
+| PriceDB buttons | on |
+| Quick navigator | on |
+| Hide the item's description text | off |
+
+Prices work in any wallet currency ($, €, ₴, ₾, …), with either decimal comma or point.
+
+> 📸 **Screenshot:** the open settings panel → save as `docs/images/steam-market-helper/settings.png`
+<!-- ![Market Helper settings](docs/images/steam-market-helper/settings.png) -->
+
+---
+
+<a id="steam-trade-offer-enhancer"></a>
+## 🥔 Steam TF2 Trade Offer Enhancer
+
+A port of Julia Rose's [Steam Trade Offer Enhancer](https://github.com/juliarose/steam-trade-offer-enhancer),
+plus the keys and metal balance panel from One-Click Offer.
+
+**Runs on:** Steam trade offer pages (new offer, offers list), Steam profiles and inventories,
+**and backpack.tf** profiles, stats and classifieds pages.
+
+### Features
+
+- **Trade offer page:**
+  - keys and metal balance for both sides, so you see at a glance what each side gives;
+  - add items in bulk: an amount of items, keys or metal, recently received items, the amount a
+    backpack.tf listing asked for, or items by asset ID; clear either side;
+  - a summary of each side's items under the offer;
+  - Unusual effect icons, Strange, killstreak, spell and uncraftable markers on items.
+- **Trade offers list:** item summaries and quick buttons on each offer.
+- **Profiles and inventories:** effect icons and item details.
+- **backpack.tf profiles:** the value of selected or listed items, in keys and metal.
+- **backpack.tf classifieds:** prices passed to the trade offer, so the right amount is ready.
+
+> 📸 **Screenshot:** a trade offer with the keys/metal balance panel for both sides → save as `docs/images/steam-trade-offer-enhancer/balance.png`
+<!-- ![Balance panel](docs/images/steam-trade-offer-enhancer/balance.png) -->
+
+> 📸 **Screenshot:** the trade offer helper controls (add keys/metal, clear, summary) → save as `docs/images/steam-trade-offer-enhancer/offer-tools.png`
+<!-- ![Trade offer tools](docs/images/steam-trade-offer-enhancer/offer-tools.png) -->
+
+> 📸 **Screenshot:** the trade offers list with summaries → save as `docs/images/steam-trade-offer-enhancer/offers-list.png`
+<!-- ![Trade offers list](docs/images/steam-trade-offer-enhancer/offers-list.png) -->
+
+> 📸 **Screenshot:** a backpack.tf profile with the enhancer's totals/selection tools → save as `docs/images/steam-trade-offer-enhancer/bptf-profile.png`
+<!-- ![backpack.tf profile](docs/images/steam-trade-offer-enhancer/bptf-profile.png) -->
+
+The upstream module for Steam market listings is not included: it was written for the old market
+and does nothing on the new one. Use [Steam Market Helper](#steam-market-helper) there.
+
+---
+
+<a id="steam-compact-history"></a>
+## 🥔 Steam Compact Trade/History
+
+Steam lists every item of a trade separately, so a trade for 57 refined metal fills the screen.
+This script groups identical items into one entry with a count.
+
+**Runs on:** your Steam trade history (`/tradehistory`) and inventory history
+(`/inventoryhistory`), including rows added with **Load More**.
+
+> 📸 **Screenshot:** trade history before and after grouping → save as `docs/images/steam-compact-history/trade-history.png`
+<!-- ![Trade history grouped](docs/images/steam-compact-history/trade-history.png) -->
+
+> 📸 **Screenshot:** inventory history with grouped items → save as `docs/images/steam-compact-history/inventory-history.png`
+<!-- ![Inventory history grouped](docs/images/steam-compact-history/inventory-history.png) -->
+
+---
+
+## Screenshot checklist
+
+Save each file at the path shown, then remove the `<!--` and `-->` around its image line in this
+README (and delete the `📸` line above it).
+
+- [ ] `docs/images/hero.png`
+- [ ] `docs/images/tampermonkey-dashboard.png`
+- [ ] `docs/images/bptf-one-click-offer/buttons-classic.png`
+- [ ] `docs/images/bptf-one-click-offer/buttons-next.png`
+- [ ] `docs/images/bptf-one-click-offer/sending-offer.png`
+- [ ] `docs/images/bptf-one-click-offer/settings.png`
+- [ ] `docs/images/bptf-classifieds/site-buttons.png`
+- [ ] `docs/images/bptf-classifieds/site-buttons-strange.png`
+- [ ] `docs/images/bptf-classifieds/collection-grade.png`
+- [ ] `docs/images/bptf-classifieds/effect-picker.png`
+- [ ] `docs/images/bptf-classifieds/choose-sites.png`
+- [ ] `docs/images/bptf-full-price-tags/before-after.png`
+- [ ] `docs/images/stn-classifieds/orders-table.png`
+- [ ] `docs/images/stn-classifieds/links-collection.png`
+- [ ] `docs/images/stn-classifieds/effect-switcher.png`
+- [ ] `docs/images/stn-classifieds/bot-tooltip.png`
+- [ ] `docs/images/steam-market-helper/listings-grid.png`
+- [ ] `docs/images/steam-market-helper/listings-list.png`
+- [ ] `docs/images/steam-market-helper/killstreak.png`
+- [ ] `docs/images/steam-market-helper/fabricator.png`
+- [ ] `docs/images/steam-market-helper/item-panel.png`
+- [ ] `docs/images/steam-market-helper/search.png`
+- [ ] `docs/images/steam-market-helper/settings.png`
+- [ ] `docs/images/steam-trade-offer-enhancer/balance.png`
+- [ ] `docs/images/steam-trade-offer-enhancer/offer-tools.png`
+- [ ] `docs/images/steam-trade-offer-enhancer/offers-list.png`
+- [ ] `docs/images/steam-trade-offer-enhancer/bptf-profile.png`
+- [ ] `docs/images/steam-compact-history/trade-history.png`
+- [ ] `docs/images/steam-compact-history/inventory-history.png`
+
+Tip: hide your API keys, Steam ID and wallet balance before taking a screenshot.
+
+---
+
+## Development
+
+Requires [Node.js](https://nodejs.org/) 20 or newer.
+
+```sh
+npm install
+npm run build                          # build every script into dist/
+npm run build -- --only stn-classifieds,bptf-classifieds   # only some scripts
+npm run watch                          # rebuild on every save
+npm test                               # unit tests (node --test)
+npm run update-data                    # refresh collections, grades, effects (data/schema-data.json)
+```
+
+### Layout
+
+```
+scripts/<slug>/meta.js       the script's header: name, version, @match, @connect, @grant, credits
+scripts/<slug>/src/main.js   entry point (+ its own modules and style.css)
+shared/                      code used by several scripts: item names and SKUs, site links,
+                             currency, schema data, Tampermonkey helpers, DOM helpers
+data/schema-data.json        generated by tools/update-schema-data.mjs, bundled into the scripts
+dist/<slug>.user.js          public build (committed; what the Install links point to)
+dist/<slug>.meta.js          header only, for Tampermonkey's update check
+dist/dev/                    local builds (gitignored), see below
+test/                        tests, one folder per script plus shared/
+```
+
+`build.mjs` bundles each script with esbuild and writes its header from `meta.js`, adding the
+shared fields (author, potato icon, homepage, update URLs, license). Ported code keeps its MIT
+notice in a comment under the header (`credits` in `meta.js`).
+
+### Testing your changes in the browser
+
+Tampermonkey can run the local build directly, so a page reload picks up each rebuild:
+
+1. `chrome://extensions` → Tampermonkey → **Details** → turn on **Allow access to file URLs**.
+2. `npm run build`, then install `dist/dev/<slug>.loader.user.js` in Tampermonkey (open it in the
+   editor and save). The loader `@require`s `dist/dev/<slug>.user.js` from disk.
+3. Run `npm run watch` and reload the page after each save.
+
+Reinstall the loader only after changing a script's `meta.js` (new `@match`, `@connect` or `@grant`).
+
+### API keys for local builds
+
+Copy `secrets.local.example.json` to `secrets.local.json` and fill it in. That file is gitignored.
+Its values are baked **only** into `dist/dev/`, which is gitignored too; the public `dist/*.user.js`
+never contains them. Keys saved in a script's settings panel take precedence.
+
+## Adding a new script
+
+1. Copy a small script folder, e.g. `scripts/bptf-full-price-tags/`, to `scripts/<new-slug>/`.
+2. Edit `meta.js`: the name must start with `= Potato = `, start at version `1.0.0`, and only list
+   the `match`, `connect` and `grant` entries the script needs. Add `credits` lines if it contains
+   code from another MIT project (and add that project to `THIRD_PARTY_NOTICES.md`).
+3. Write `src/main.js`. Use `shared/` for item names, SKUs, site links and prices.
+4. Add tests under `test/<new-slug>/`, run `npm test` and `npm run build`.
+5. Add the script to the tables and a section in this README, with screenshot placeholders, and an
+   entry in `CHANGELOG.md`.
+
+Bump `version` in `meta.js` on every change you publish, or Tampermonkey won't update.
+
+## Credits and licenses
+
+Potato Scripts is MIT licensed ([LICENSE](LICENSE)). It includes code from these MIT projects
+(full notices in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)):
+
+- [One-Click Offer](https://github.com/BrBriz/One-Click-Offer) by Zubenko Maxim (BrBriz), based on
+  [backpack-offer-sender](https://github.com/peleicht/backpack-offer-sender) by Peter Leicht
+- [Steam Trade Offer Enhancer](https://github.com/juliarose/steam-trade-offer-enhancer) by Julia Rose,
+  a fork of [scholtzm's](https://github.com/scholtzm/steam-trade-offer-enhancer)
+- [.tf-plus (STN+)](https://github.com/yaboieeek/.tf-plus) by yaboieeek
+- [scm-helper](https://github.com/matthew44123/scm-helper) by matthew44123
+
+The site links and effect picker in Backpack.tf Classifieds were inspired by
+[backpackTFClassifiedsPlus](https://github.com/yaboieeek/backpackTFClassifiedsPlus) by yaboieeek
+(written from scratch; no code copied).
+
+Item data comes from [schema.autobot.tf](https://schema.autobot.tf) and prices from
+[pricedb.io](https://pricedb.io), [backpack.tf](https://backpack.tf) and the Steam market.
+
+## Disclaimer
+
+These scripts are not affiliated with Valve, backpack.tf, STN.tf, Marketplace.tf, Mannco.store or
+any other site they link to. Sites change their pages without notice, which can break a script or
+make it show wrong data. **Always check a trade offer before you confirm it.** Prices shown by
+these scripts are estimates, not advice.

@@ -1,0 +1,17 @@
+{
+  "name": "potato-scripts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "= Potato = userscripts for TF2 trading on backpack.tf, Steam and STN.tf.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "test": "node --test \"test/**/*.test.js\"",
+    "update-data": "node tools/update-schema-data.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.1"
+  }
+}

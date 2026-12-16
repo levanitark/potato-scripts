@@ -1,0 +1,17 @@
+node_modules/
+package-lock.json
+
+# Local builds: secrets.local.json is baked into these
+dist/dev/
+
+# Local API keys
+secrets.local.json
+
+# Editors / tools
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+CLAUDE.md
+.claude/
+graphify-out/
