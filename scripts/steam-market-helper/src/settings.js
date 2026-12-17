@@ -41,7 +41,7 @@ const CHECKBOXES = [
     ["showRef", "Keys + ref instead of decimal keys"],
     ["showLinks", "Site buttons on each listing"],
     ["showKillstreak", "Killstreak sheen / killstreaker / Fabricator parts"],
-    ["showBptf", "backpack.tf sell / buy for each unusual effect"],
+    ["showBptf", "backpack.tf sell / buy (for unusuals, per effect)"],
     ["enablePriceDB", "PriceDB buttons (looks up the item's SKU)"],
     ["enableNavigator", "Quick navigator (quality, killstreak, wear…)"],
     ["hideDescriptions", "Hide the item's description text"],

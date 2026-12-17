@@ -5,13 +5,13 @@
 // Listing pages (/market/listings/440/<name>):
 //   - per listing: site buttons (backpack.tf, classifieds, STN, Mannco, Marketplace) with the
 //     listing's own unusual effect, the effect name, killstreak sheen/killstreaker, Fabricator
-//     parts already added, the price in keys, and for unusuals backpack.tf's best buy order and
-//     lowest sell for that effect (bptf-prices.js)
+//     parts already added, the price in keys, and backpack.tf's best buy order and lowest sell
+//     (for unusuals, for that effect) (bptf-prices.js)
 //   - for the item: PriceDB / Naked / War Paint / Kit stats buttons, collection & grade, quick navigator
 // Search pages (/market/search?appid=440): site buttons and the price in keys on each result.
 
 import { addStyle, el, onDomChange, awaitDocumentReady } from "../../../shared/dom-utils.js";
-import { parseFullName, parseSku, isUnusual } from "../../../shared/item.js";
+import { parseFullName, parseSku, isUnusual, bptfName } from "../../../shared/item.js";
 import { SITES } from "../../../shared/site-links.js";
 import { collectionInfo, effectId as effectIdByName } from "../../../shared/schema.js";
 import { collectionBadge } from "../../../shared/ui.js";
@@ -23,7 +23,7 @@ import { hookFetch, readServerData, getListing, onListings, buyerPrice, descript
 import { effectFromDescriptions, killstreakFromDescriptions, prefilledParts, parseMoney, SHEEN_COLORS, KILLSTREAKER_ICONS, HIGH_TIER_KILLSTREAKERS } from "./attributes.js";
 import { priceDbButtons } from "./pricedb.js";
 import { renderNavigator } from "./navigator.js";
-import { bptfPrice, onPrices, bpLine, bpTooltip, isDeal, stnName } from "./bptf-prices.js";
+import { bptfPrice, bptfItemPrice, onPrices, bpLine, bpTooltip, isDeal, stnName } from "./bptf-prices.js";
 import { setting, stnServer, openSettings } from "./settings.js";
 import css from "./style.css";
 
@@ -73,11 +73,11 @@ function keyConversion(price) {
 }
 
 // "bp 6.43 / 6.00 keys" under the ~keys line: backpack.tf's lowest sell / best buy order for the
-// listing's effect. Green when the listing costs no more than the buy order.
-function addBptfLine(row, marketName, effectName, price) {
+// listing's effect (unusuals) or the item. Green when the listing costs no more than the buy order.
+function addBptfLine(row, lookup, price) {
     const host = row.querySelector(".potato-market-price");
     if (!host || host.querySelector(".potato-bptf")) return;
-    const bp = bptfPrice(marketName, effectName, stnServer);
+    const bp = lookup();
     if (!bp) return; // loading: onPrices re-runs the page handler
     const options = { refPerKey, showRef: setting("showRef") };
     const listingKeys = keyPrice > 0 ? price / keyPrice : 0;
@@ -184,7 +184,11 @@ function rowElement(...children) {
 }
 
 function decorateListingRows(item, marketName) {
-    const wantBptf = setting("showBptf") && stnName(marketName, "x") != null; // plain unusuals only
+    // Unusual hats/taunts: a price per effect. Other unusuals (killstreak, War Paint): none, their
+    // market name doesn't say enough. Anything else: one price for the item.
+    const perEffect = stnName(marketName, "x") != null;
+    const itemName = !perEffect && !isUnusual(item) ? bptfName(item) : null;
+    const wantBptf = setting("showBptf") && (perEffect || !!itemName);
     // Steam re-renders the cards (e.g. on grid/list switch), so check for our row, not a marker.
     for (const row of document.querySelectorAll('a[href*="detail="]')) {
         if (row.querySelector(".potato-market-row") && row.querySelector(".potato-market-price") && (!wantBptf || row.querySelector(".potato-bptf"))) continue;
@@ -195,12 +199,16 @@ function decorateListingRows(item, marketName) {
         const effectName = effectFromDescriptions(lines);
         const rowItem = effectName ? { ...item, effectName, effectId: effectIdByName(effectName) } : item;
 
+        const rowBptf = wantBptf && (perEffect ? !!effectName : true);
         if (!row.querySelector(".potato-market-price")) {
             // with ~keys turned off, an empty line still holds the backpack.tf prices
-            const price = keyConversion(buyerPrice(listing)) ?? (wantBptf && effectName ? el("div", { className: "potato-market-price" }) : null);
+            const price = keyConversion(buyerPrice(listing)) ?? (rowBptf ? el("div", { className: "potato-market-price" }) : null);
             if (price) placePrice(row, price);
         }
-        if (wantBptf && effectName) addBptfLine(row, marketName, effectName, buyerPrice(listing));
+        if (rowBptf) {
+            const lookup = perEffect ? () => bptfPrice(marketName, effectName, stnServer) : () => bptfItemPrice(itemName, item);
+            addBptfLine(row, lookup, buyerPrice(listing));
+        }
         if (row.querySelector(".potato-market-row")) continue;
         const tags = [];
         if (setting("showLinks")) tags.push(...linkButtons(rowItem));

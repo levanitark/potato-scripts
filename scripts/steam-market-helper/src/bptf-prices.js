@@ -1,4 +1,5 @@
-// backpack.tf best buy order and lowest sell for each unusual effect on a Steam Market page.
+// backpack.tf best buy order and lowest sell for each unusual effect on a Steam Market page, and
+// for any other item one price for the whole page (bptfItemPrice, backpack.tf snapshot only).
 //
 // Steam lists every effect of an unusual hat under one market page, so the price is looked up per
 // listing, by its effect. Two sources:
@@ -152,9 +153,32 @@ export function snapshotNames(marketName, effectName) {
     return { own: `${strange ? "Strange " : ""}${effectName} ${base}`, any: marketName };
 }
 
+const fresh = sku => ordersCacheAgeMinutes(sku) != null && ordersCacheAgeMinutes(sku) < 30;
+
+// Any other item (Strange, Unique, Genuine, killstreak weapons...): every listing on the page is
+// the same item, so one price for the page, from the snapshot of its backpack.tf name
+// ("Strange Sheriff's Stetson"). `item` keeps killstreak / festivized buy orders when the item has them.
+export function bptfItemPrice(bptfName, item) {
+    const name = `item:${bptfName}`;
+    if (prices.has(name)) return prices.get(name) ?? undefined;
+    prices.set(name, null);
+    bptfChain = bptfChain.then(() => fromBptfItem(name, bptfName, item)).then(notify, notify);
+    return undefined;
+}
+
+async function fromBptfItem(name, sku, item) {
+    try {
+        if (!fresh(sku)) await wait(BPTF_GAP);
+        const orders = await bptfOrders(sku, item);
+        prices.set(name, { ...merge(orders, null, await keyPriceRef(), "bptf"), forItem: true, updatedAt: Date.now() - (ordersCacheAgeMinutes(sku) ?? 0) * 60000 });
+    } catch (err) {
+        console.warn("[Potato Market] backpack.tf snapshot:", sku, err.message);
+        prices.set(name, { ...merge(null, null, 0, "bptf"), forItem: true });
+    }
+}
+
 async function fromBptf(name, marketName, effectName) {
     const { own, any } = snapshotNames(marketName, effectName);
-    const fresh = sku => ordersCacheAgeMinutes(sku) != null && ordersCacheAgeMinutes(sku) < 30;
     try {
         if (!fresh(any)) await wait(BPTF_GAP);
         const anyOrders = await bptfOrders(any).catch(() => null);
@@ -217,7 +241,7 @@ function ago(ms) {
 export function bpTooltip(price, options) {
     const side = keys => formatSide(keys, options.refPerKey, options.showRef) + (keys >= 1 && !options.showRef ? " keys" : "");
     const lines = [
-        `backpack.tf for this effect (${price.source === "stn" ? "STN server" : "backpack.tf snapshot"})`,
+        `backpack.tf for this ${price.forItem ? "item" : "effect"} (${price.source === "stn" ? "STN server" : "backpack.tf snapshot"})`,
         `Lowest sell: ${price.sellKeys > 0 ? side(price.sellKeys) : "none"}, ${price.sellers} seller${price.sellers === 1 ? "" : "s"}`
             + (price.botSellers ? ` (${price.botSellers} bot${price.botSellers === 1 ? "" : "s"})` : ""),
         `Best buy order: ${price.buyKeys > 0 ? side(price.buyKeys) + (price.anyEffect ? " (any-effect order)" : "") : "none"}`,

@@ -50,7 +50,7 @@
 | **= Potato = Backpack.tf Classifieds** | On every backpack.tf item page: buttons to the Steam Market, Marketplace.tf, STN.tf, Mannco.store, Gladiator.tf, Next snapshots and Archivist; the item's collection and grade; an effect & quality picker. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/bptf-classifieds.user.js) |
 | **= Potato = Backpack.tf Full Price Tags** | Shows the real listing price (`20 keys` / `30 ref`) on item images instead of the rounded `20.46 keys`. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/bptf-full-price-tags.user.js) |
 | **= Potato = STN.tf Classifieds** | STN+ for every item: "View on" buttons for every site, STN's and backpack.tf's best buy and sell orders, stock per bot, an amount picker, sellers and buyer stability, collection & grade, an effect switcher. On bot pages: links on each item. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/stn-classifieds.user.js) |
-| **= Potato = Steam Market Helper** | On Steam's new Community Market: site buttons, unusual effect, killstreak sheen and killstreaker, Fabricator parts and the price in keys on every listing, backpack.tf sell / buy for each unusual effect; PriceDB buttons and a quick navigator. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/steam-market-helper.user.js) |
+| **= Potato = Steam Market Helper** | On Steam's new Community Market: site buttons, unusual effect, killstreak sheen and killstreaker, Fabricator parts and the price in keys on every listing, backpack.tf sell / buy (per effect for unusuals); PriceDB buttons and a quick navigator. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/steam-market-helper.user.js) |
 | **= Potato = Steam TF2 Trade Offer Enhancer** | Better TF2 trade offers: both sides' keys and metal, quick add/clear items, offer summaries, effect icons and borders. Also adds totals and helpers on backpack.tf. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/steam-trade-offer-enhancer.user.js) |
 | **= Potato = Steam Compact Trade/History** | Collapses identical items into one entry with a count (`57 × Refined Metal`) in Steam trade history, inventory history and your trade offers (incoming, sent, and their history). | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/steam-compact-history.user.js) |
 
@@ -312,8 +312,11 @@ replaced the market.
   for the hat, and buy orders for painted or spelled items are left out. The line turns **green**
   when the listing costs no more than the bp buy order. Hover for the sellers, whether the buy
   order is an any-effect one, and how fresh the data is.
+- **backpack.tf for the item** (everything else: Strange, Unique, Genuine, Vintage, killstreak
+  weapons…): the same `bp` sell / buy line, one price for the whole page, since every listing is
+  the same item. Buy orders for painted, parted or spelled items are left out.
   - **Where the prices come from:** backpack.tf's snapshot API with your backpack.tf login (be
-    logged in there), one effect about every second, cached for 30 minutes.
+    logged in there), one effect (or item) about every second, cached for 30 minutes.
   - **With your own STN Unusuals server** (see Settings): plain Unusuals come from it in one
     request per page, cached for 10 minutes. Strange Unusuals, effects it has no listings for,
     and any time it can't be reached (e.g. away from home) still go to backpack.tf.
@@ -361,7 +364,7 @@ The ⚙ button at the bottom right of the market (or Tampermonkey menu → **Mar
 | ~keys above prices / also after fees / keys + ref instead of decimal keys | on / off / off |
 | Site buttons on each listing | on |
 | Killstreak / Fabricator tags | on |
-| backpack.tf sell / buy for each unusual effect | on |
+| backpack.tf sell / buy (for unusuals, per effect) | on |
 | STN server URL and token | Empty = ask backpack.tf directly. Only for your own STN Unusuals server (its Settings → Userscript shows both). They stay in Tampermonkey's storage on your PC. On the first request Tampermonkey asks about the server's host: choose **Always allow domain**. |
 | PriceDB buttons | on |
 | Quick navigator | on |

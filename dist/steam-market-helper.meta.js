@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         = Potato = Steam Market Helper
 // @namespace    https://github.com/levanitark/potato-scripts
-// @version      1.2.2
-// @description  TF2 on the new Steam Community Market: site buttons, unusual effect, killstreak sheen/killstreaker and Fabricator parts on every listing, prices in keys, backpack.tf sell / buy for each unusual effect, PriceDB buttons, collection & grade and a quick navigator.
+// @version      1.2.3
+// @description  TF2 on the new Steam Community Market: site buttons, unusual effect, killstreak sheen/killstreaker and Fabricator parts on every listing, prices in keys, backpack.tf sell / buy (per effect for unusuals), PriceDB buttons, collection & grade and a quick navigator.
 // @author       Potato
 // @homepageURL  https://github.com/levanitark/potato-scripts#steam-market-helper
 // @supportURL   https://github.com/levanitark/potato-scripts/issues

@@ -4,6 +4,11 @@ Each script has its own version (shown in Tampermonkey). Entries are grouped by 
 
 ## 2026-12-17
 
+### Steam Market Helper 1.2.3
+- The backpack.tf `bp` sell / buy line now shows on every item, not only unusuals: Strange,
+  Unique, Genuine, killstreak weapons and so on get one price for the page (from backpack.tf's
+  snapshot of the item, cached 30 min). Unusuals keep their per-effect prices.
+
 ### Steam Market Helper 1.2.2
 - The backpack.tf line is now sell / buy: `bp 6.43 / 6.00 keys` is the lowest sell listing, then
   the best buy order (the tooltip lists them in the same order).
