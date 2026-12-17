@@ -50,7 +50,7 @@
 | **= Potato = Backpack.tf Classifieds** | On every backpack.tf item page: buttons to the Steam Market, Marketplace.tf, STN.tf, Mannco.store, Gladiator.tf, Next snapshots and Archivist; the item's collection and grade; an effect & quality picker. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/bptf-classifieds.user.js) |
 | **= Potato = Backpack.tf Full Price Tags** | Shows the real listing price (`20 keys` / `30 ref`) on item images instead of the rounded `20.46 keys`. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/bptf-full-price-tags.user.js) |
 | **= Potato = STN.tf Classifieds** | STN+ for every item: "View on" buttons for every site, STN's and backpack.tf's best buy and sell orders, stock per bot, an amount picker, sellers and buyer stability, collection & grade, an effect switcher. On bot pages: links on each item. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/stn-classifieds.user.js) |
-| **= Potato = Steam Market Helper** | On Steam's new Community Market: site buttons, unusual effect, killstreak sheen and killstreaker, Fabricator parts and the price in keys on every listing; PriceDB buttons and a quick navigator. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/steam-market-helper.user.js) |
+| **= Potato = Steam Market Helper** | On Steam's new Community Market: site buttons, unusual effect, killstreak sheen and killstreaker, Fabricator parts and the price in keys on every listing, backpack.tf buy / sell for each unusual effect; PriceDB buttons and a quick navigator. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/steam-market-helper.user.js) |
 | **= Potato = Steam TF2 Trade Offer Enhancer** | Better TF2 trade offers: both sides' keys and metal, quick add/clear items, offer summaries, effect icons and borders. Also adds totals and helpers on backpack.tf. | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/steam-trade-offer-enhancer.user.js) |
 | **= Potato = Steam Compact Trade/History** | Collapses identical items into one entry with a count (`57 × Refined Metal`) in Steam trade history, inventory history and your trade offers (incoming, sent, and their history). | [Install](https://raw.githubusercontent.com/levanitark/potato-scripts/main/dist/steam-compact-history.user.js) |
 
@@ -305,6 +305,14 @@ replaced the market.
 - **Fabricators:** how many parts were already added (`-12 B -2 P`), highlighted when it's a lot.
 - **Price in keys** right above the listing's price: `~12.40 keys`, or `~4.22 ref` when it's
   under 1 key. Hover it to see what the seller gets after Steam's 13% fee.
+- **backpack.tf for that effect** (Unusual hats and taunts): `bp 6.00 / 6.43 keys` is the best
+  buy order / lowest sell listing for the listing's own effect. Steam lists every effect under
+  one page, so this is the per-effect price Steam doesn't show. The buy order includes "any
+  effect" orders for the hat, and buy orders for painted or spelled items are left out. The line
+  turns **green** when the listing costs no more than the bp buy order. Hover for the sellers and
+  how fresh the data is. The prices come straight from backpack.tf's snapshot API, one effect at a
+  time and cached for 30 minutes. If you run your own STN Unusuals server, they come from that
+  instead, in one request per page (see Settings).
 
 ### On the item
 
@@ -349,6 +357,8 @@ The ⚙ button at the bottom right of the market (or Tampermonkey menu → **Mar
 | ~keys above prices / also after fees / keys + ref instead of decimal keys | on / off / off |
 | Site buttons on each listing | on |
 | Killstreak / Fabricator tags | on |
+| backpack.tf buy / sell for each unusual effect | on |
+| STN server URL and token | Empty = ask backpack.tf directly. Only for your own STN Unusuals server (its Settings → Userscript shows both). They stay in Tampermonkey's storage on your PC. |
 | PriceDB buttons | on |
 | Quick navigator | on |
 | Hide the item's description text | off |
@@ -514,6 +524,10 @@ Reinstall the loader only after changing a script's `meta.js` (new `@match`, `@c
 Copy `secrets.local.example.json` to `secrets.local.json` and fill it in. That file is gitignored.
 Its values are baked **only** into `dist/dev/`, which is gitignored too; the public `dist/*.user.js`
 never contains them. Keys saved in a script's settings panel take precedence.
+
+`STN_URL` / `STN_TOKEN` are for the Steam Market Helper's backpack.tf prices from your own STN
+Unusuals server. The host of `STN_URL` is added to the local build's `@connect` only (`devConnect`
+in `meta.js`), so the public build never names your server. Reinstall the loader after setting it.
 
 ## Adding a new script
 

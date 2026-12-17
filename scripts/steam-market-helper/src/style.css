@@ -42,6 +42,8 @@
 }
 .potato-keys { color: #66c0f4; }
 .potato-keys-fees { color: #8f98a0; font-size: 11px; }
+.potato-bptf { color: #8f98a0; font-size: 11px; cursor: help; }
+.potato-bptf.is-deal { color: #a4d007; font-weight: bold; }
 
 .potato-market-panel {
     display: flex;

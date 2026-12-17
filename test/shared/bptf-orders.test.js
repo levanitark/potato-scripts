@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { summarize, stability, toScrap, isPlainBuyOrder } from "../../scripts/stn-classifieds/src/bptf-orders.js";
+import { summarize, stability, toScrap, isPlainBuyOrder } from "../../shared/bptf-orders.js";
 
 test("scrap value of keys and metal", () => {
     assert.equal(toScrap({ keys: 1, metal: 1.33 }, 60), 540 + 12);

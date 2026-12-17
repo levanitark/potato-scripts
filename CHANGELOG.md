@@ -4,6 +4,14 @@ Each script has its own version (shown in Tampermonkey). Entries are grouped by 
 
 ## 2026-12-17
 
+### Steam Market Helper 1.2.0
+- backpack.tf prices for each unusual effect: every Unusual hat / taunt listing shows
+  `bp 6.00 / 6.43 keys`, the best buy order and lowest sell for that listing's own effect.
+  The buy order includes "any effect" orders. The line is green when the listing costs no more
+  than the buy order. Hover for sellers and data age.
+- Prices come from backpack.tf's snapshot API (one effect at a time, cached 30 min), or in one
+  request from your own STN Unusuals server when its URL and token are set in ⚙ settings.
+
 ### STN.tf Classifieds 1.2.0
 - Amount to buy: − / + / Max buttons in the sell order box, up to what STN allows, with the total
   price ("= 4.66 ref"). The Buy strip reads "Buy 3" and buys that many.

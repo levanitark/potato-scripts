@@ -14,7 +14,7 @@ import { SITES } from "../../../shared/site-links.js";
 import { collectionInfo, effectsOfType } from "../../../shared/schema.js";
 import { collectionBadge } from "../../../shared/ui.js";
 import { skuFromName } from "../../../shared/autobot.js";
-import { bptfOrders, ordersCacheAgeMinutes, STABILITY_COUNT } from "./bptf-orders.js";
+import { bptfOrders, ordersCacheAgeMinutes, STABILITY_COUNT } from "../../../shared/bptf-orders.js";
 import { parsePrice, priceParts, refToScrap, scrapToRef } from "../../../shared/currency.js";
 import { keyPriceUsd } from "../../../shared/key-price.js";
 

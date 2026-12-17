@@ -5,7 +5,8 @@
 // Listing pages (/market/listings/440/<name>):
 //   - per listing: site buttons (backpack.tf, classifieds, STN, Mannco, Marketplace) with the
 //     listing's own unusual effect, the effect name, killstreak sheen/killstreaker, Fabricator
-//     parts already added, and the price in keys
+//     parts already added, the price in keys, and for unusuals backpack.tf's best buy order and
+//     lowest sell for that effect (bptf-prices.js)
 //   - for the item: PriceDB / Naked / War Paint / Kit stats buttons, collection & grade, quick navigator
 // Search pages (/market/search?appid=440): site buttons and the price in keys on each result.
 
@@ -22,7 +23,8 @@ import { hookFetch, readServerData, getListing, onListings, buyerPrice, descript
 import { effectFromDescriptions, killstreakFromDescriptions, prefilledParts, parseMoney, SHEEN_COLORS, KILLSTREAKER_ICONS, HIGH_TIER_KILLSTREAKERS } from "./attributes.js";
 import { priceDbButtons } from "./pricedb.js";
 import { renderNavigator } from "./navigator.js";
-import { setting, openSettings } from "./settings.js";
+import { bptfPrice, onPrices, bpLine, bpTooltip, isDeal, stnName } from "./bptf-prices.js";
+import { setting, stnServer, openSettings } from "./settings.js";
 import css from "./style.css";
 
 const LINK_KEYS = [["bptf", "BPTF"], ["bptfClassifieds", "CLS"], ["stn", "STN"], ["mannco", "MCS"], ["marketplace", "MP"]];
@@ -68,6 +70,21 @@ function keyConversion(price) {
     }, el("div", { className: "potato-keys" }, formatInKeys(keys)));
     if (setting("showFees")) node.append(el("div", { className: "potato-keys-fees" }, `${afterFees} after fees`));
     return node;
+}
+
+// "bp 6.00 / 6.43 keys" under the ~keys line: backpack.tf's best buy order / lowest sell for the
+// listing's effect. Green when the listing costs no more than the buy order.
+function addBptfLine(row, item, marketName, effectName, price) {
+    const host = row.querySelector(".potato-market-price");
+    if (!host || host.querySelector(".potato-bptf")) return;
+    const bp = bptfPrice(item, marketName, effectName, effectIdByName(effectName), stnServer);
+    if (!bp) return; // loading: onPrices re-runs the page handler
+    const options = { refPerKey, showRef: setting("showRef") };
+    const listingKeys = keyPrice > 0 ? price / keyPrice : 0;
+    host.append(el("div", {
+        className: "potato-bptf" + (isDeal(listingKeys, bp) ? " is-deal" : ""),
+        title: bpTooltip(bp, options),
+    }, bpLine(bp, options)));
 }
 
 // ---------- buttons ----------
@@ -167,9 +184,10 @@ function rowElement(...children) {
 }
 
 function decorateListingRows(item, marketName) {
+    const wantBptf = setting("showBptf") && stnName(marketName, "x") != null; // plain unusuals only
     // Steam re-renders the cards (e.g. on grid/list switch), so check for our row, not a marker.
     for (const row of document.querySelectorAll('a[href*="detail="]')) {
-        if (row.querySelector(".potato-market-row") && row.querySelector(".potato-market-price")) continue;
+        if (row.querySelector(".potato-market-row") && row.querySelector(".potato-market-price") && (!wantBptf || row.querySelector(".potato-bptf"))) continue;
         const listingId = new URL(row.getAttribute("href"), location.href).searchParams.get("detail");
         const listing = getListing(listingId);
         if (!listing) continue; // data arrives with the page's next fetch; onListings re-runs this
@@ -178,9 +196,11 @@ function decorateListingRows(item, marketName) {
         const rowItem = effectName ? { ...item, effectName, effectId: effectIdByName(effectName) } : item;
 
         if (!row.querySelector(".potato-market-price")) {
-            const price = keyConversion(buyerPrice(listing));
+            // with ~keys turned off, an empty line still holds the backpack.tf prices
+            const price = keyConversion(buyerPrice(listing)) ?? (wantBptf && effectName ? el("div", { className: "potato-market-price" }) : null);
             if (price) placePrice(row, price);
         }
+        if (wantBptf && effectName) addBptfLine(row, item, marketName, effectName, buyerPrice(listing));
         if (row.querySelector(".potato-market-row")) continue;
         const tags = [];
         if (setting("showLinks")) tags.push(...linkButtons(rowItem));
@@ -291,6 +311,7 @@ async function start() {
         update();
     };
     onListings(update);
+    onPrices(update);
     onDomChange(update);
     await route();
     setInterval(route, 500);

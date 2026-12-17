@@ -50,3 +50,63 @@ test("navigator builds market names", () => {
     assert.equal(navigatorName({ strange: false, quality: "", festive: true, killstreak: 1, base: "Red Rock Roscoe Pistol", wear: 1 }), "Festivized Killstreak Red Rock Roscoe Pistol (Factory New)");
     assert.equal(navigatorName({ strange: false, quality: "", killstreak: 2, base: "Rocket Launcher", tool: "Kit Fabricator" }), "Specialized Killstreak Rocket Launcher Kit Fabricator");
 });
+
+import { stnName, fromStnItem, merge, bpLine, isDeal, bpTooltip } from "../../scripts/steam-market-helper/src/bptf-prices.js";
+import { summarize } from "../../shared/bptf-orders.js";
+
+test("STN names for plain unusuals only", () => {
+    assert.equal(stnName("Unusual Brain-Warming Wear", "Nuts n' Bolts"), "Unusual Nuts n' Bolts Brain-Warming Wear");
+    assert.equal(stnName("Unusual Taunt: The Schadenfreude", "Showstopper"), "Unusual Showstopper Taunt: The Schadenfreude");
+    assert.equal(stnName("Unusual Brain-Warming Wear", null), null);
+    assert.equal(stnName("Strange Rocket Launcher", "Isotope"), null);
+    assert.equal(stnName("Unusual Professional Killstreak Rocket Launcher", "Isotope"), null);
+    assert.equal(stnName("Unusual Sandcats Rocket Launcher (Factory New)", "Isotope"), null);
+});
+
+test("STN server answer → keys, any-effect order flagged", () => {
+    const p = fromStnItem({ price: 473.28, own_price: 409.73, any_effect_price: 473.28, lowest_sell: 507.28, sellers: 4, bot_sellers: 3, snapshot_time: 1797492764 }, 78.88);
+    assert.equal(p.buyKeys.toFixed(2), "6.00");
+    assert.equal(p.sellKeys.toFixed(2), "6.43");
+    assert.equal(p.anyEffect, true);
+    assert.equal(p.updatedAt, 1797492764000);
+    const own = fromStnItem({ price: 462.54, own_price: 462.54, any_effect_price: 442.32, lowest_sell: null, sellers: 0 }, 73.72);
+    assert.equal(own.anyEffect, false);
+    assert.equal(own.sellKeys, null);
+    assert.deepEqual(fromStnItem(undefined, 70).buyKeys, null);
+});
+
+test("backpack.tf fallback: the higher of the effect's own and the any-effect buy order", () => {
+    const own = summarize([
+        { intent: "sell", currencies: { keys: 6, metal: 34 } },
+        { intent: "buy", currencies: { keys: 5, metal: 10 } },
+        { intent: "buy", currencies: { keys: 9 }, item: { attributes: [{ defindex: 1004 }] } }, // spelled: left out
+    ], 80);
+    const any = summarize([{ intent: "buy", currencies: { keys: 6 } }], 80);
+    const p = merge(own, any, 80, "bptf");
+    assert.equal(p.buyKeys, 6);
+    assert.equal(p.anyEffect, true);
+    assert.equal(p.sellKeys, 6.425);
+    assert.equal(p.sellers, 1);
+    assert.equal(merge(own, null, 80, "bptf").buyKeys, 5.125);
+    assert.equal(merge(own, null, 80, "bptf").anyEffect, false);
+    assert.equal(merge(null, null, 0, "bptf").buyKeys, null);
+});
+
+test("bp line formatting", () => {
+    const options = { refPerKey: 80, showRef: false };
+    assert.equal(bpLine({ buyKeys: 6, sellKeys: 6.43 }, options), "bp 6.00 / 6.43 keys");
+    assert.equal(bpLine({ buyKeys: null, sellKeys: 6.43 }, options), "bp — / 6.43 keys");
+    assert.equal(bpLine({ buyKeys: null, sellKeys: null }, options), "bp — / —");
+    assert.equal(bpLine({ buyKeys: 0.5, sellKeys: 2 }, options), "bp 40 ref / 2 keys");
+    assert.equal(bpLine({ buyKeys: 5.125, sellKeys: 6 }, { refPerKey: 80, showRef: true }), "bp 5 keys 10 ref / 6 keys");
+    assert.match(bpTooltip({ buyKeys: 6, sellKeys: 6.43, anyEffect: true, sellers: 4, botSellers: 3, updatedAt: null, source: "stn" }, options),
+        /Best buy order: 6\.00 keys \(any-effect order\)\nLowest sell: 6\.43 keys, 4 sellers \(3 bots\)\nNever snapshotted/);
+});
+
+test("deal: the listing costs no more than the bp buy order", () => {
+    assert.equal(isDeal(5.9, { buyKeys: 6 }), true);
+    assert.equal(isDeal(6, { buyKeys: 6 }), true);
+    assert.equal(isDeal(6.2, { buyKeys: 6 }), false);
+    assert.equal(isDeal(5, { buyKeys: null }), false);
+    assert.equal(isDeal(0, { buyKeys: 6 }), false);
+});

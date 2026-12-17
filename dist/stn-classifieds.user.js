@@ -578,7 +578,7 @@
     return Number((whole + (scrap - whole * 9) * 0.11).toFixed(2));
   }
 
-  // scripts/stn-classifieds/src/bptf-orders.js
+  // shared/bptf-orders.js
   var TTL2 = 30 * 60 * 1e3;
   var STABILITY_COUNT = 3;
   var cacheKey = (sku) => `bptf_orders2:${sku}`;

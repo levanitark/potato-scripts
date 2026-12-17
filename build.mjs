@@ -32,7 +32,22 @@ const slugs = readdirSync("scripts", { withFileTypes: true })
 
 mkdirSync("dist/dev", { recursive: true });
 
+// Your own servers a script may also talk to: meta.devConnect names secrets.local.json keys holding
+// their URLs (e.g. ["STN_URL"]). Their hosts go into the local build's header only, so the public
+// build never names them.
+function devConnects(meta) {
+    return (meta.devConnect ?? []).flatMap(key => {
+        try {
+            return secrets[key] ? [new URL(secrets[key]).hostname] : [];
+        } catch {
+            console.warn(`secrets.local.json ${key} is not a URL`);
+            return [];
+        }
+    });
+}
+
 function header(meta, slug, { dev }) {
+    const connect = [...(meta.connect ?? []), ...(dev ? devConnects(meta) : [])];
     const lines = [
         ["name", meta.name],
         ["namespace", HOMEPAGE],
@@ -49,7 +64,7 @@ function header(meta, slug, { dev }) {
         ["license", "MIT"],
         ...(meta.match ?? []).map(m => ["match", m]),
         ...(meta.exclude ?? []).map(m => ["exclude-match", m]),
-        ...(meta.connect ?? []).map(c => ["connect", c]),
+        ...connect.map(c => ["connect", c]),
         ...(meta.grant?.length ? meta.grant : ["none"]).map(g => ["grant", g]),
         ["run-at", meta.runAt ?? "document-end"],
         ...(meta.noframes === false ? [] : [["noframes", ""]]),

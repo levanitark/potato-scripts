@@ -2,9 +2,9 @@
 // how stable the top buy orders are. Cached for 30 minutes per item.
 // Stability idea and maths from STN+ by eeek (MIT): https://github.com/yaboieeek/.tf-plus
 
-import { cached, cacheAge, gmJson } from "../../../shared/gm.js";
-import { keyPriceRef } from "../../../shared/key-price.js";
-import { refToScrap } from "../../../shared/currency.js";
+import { cached, cacheAge, gmJson } from "./gm.js";
+import { keyPriceRef } from "./key-price.js";
+import { refToScrap } from "./currency.js";
 
 const TTL = 30 * 60 * 1000;
 export const STABILITY_COUNT = 3;

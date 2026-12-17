@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         = Potato = Steam Market Helper
 // @namespace    https://github.com/levanitark/potato-scripts
-// @version      1.1.1
-// @description  TF2 on the new Steam Community Market: site buttons, unusual effect, killstreak sheen/killstreaker and Fabricator parts on every listing, prices in keys, PriceDB buttons, collection & grade and a quick navigator.
+// @version      1.2.0
+// @description  TF2 on the new Steam Community Market: site buttons, unusual effect, killstreak sheen/killstreaker and Fabricator parts on every listing, prices in keys, backpack.tf buy / sell for each unusual effect, PriceDB buttons, collection & grade and a quick navigator.
 // @author       Potato
 // @homepageURL  https://github.com/levanitark/potato-scripts#steam-market-helper
 // @supportURL   https://github.com/levanitark/potato-scripts/issues
@@ -27,6 +27,9 @@
 // Full license texts: https://github.com/levanitark/potato-scripts/blob/main/THIRD_PARTY_NOTICES.md
 
 (() => {
+  // <define:__LOCAL_SECRETS__>
+  var define_LOCAL_SECRETS_default = {};
+
   // shared/dom-utils.js
   function awaitDocumentReady() {
     return new Promise((res) => {
@@ -484,6 +487,10 @@
       throw err;
     }
   }
+  function cacheAge(key) {
+    const entry = GM_getValue(key, null);
+    return entry ? Date.now() - entry.at : null;
+  }
 
   // shared/autobot.js
   var CACHE_KEY = "sku_by_name";
@@ -821,7 +828,218 @@
     );
   }
 
+  // shared/bptf-orders.js
+  var TTL2 = 30 * 60 * 1e3;
+  var STABILITY_COUNT = 3;
+  var cacheKey = (sku) => `bptf_orders2:${sku}`;
+  function toScrap({ keys = 0, metal = 0 }, keyRef) {
+    return keys * refToScrap(keyRef) + refToScrap(metal);
+  }
+  function stability(prices2) {
+    if (prices2.length < STABILITY_COUNT) return null;
+    const max = Math.max(...prices2);
+    const min = Math.min(...prices2);
+    const avg = prices2.reduce((sum, p) => sum + p, 0) / prices2.length;
+    if (!avg) return null;
+    const spread = (max - min) / avg * 100;
+    return Math.max(0, Math.floor((100 - spread) * 10) / 10);
+  }
+  var SPECIAL_ATTRIBUTES = /* @__PURE__ */ new Set([142, 261, 379, 380, 381, 382, 383, 384, 494, 495, 1004, 1005, 1006, 1007, 1008, 1009]);
+  var KILLSTREAK_TIER = 2025;
+  var FESTIVIZED = 2053;
+  function isPlainBuyOrder(listing, item = {}) {
+    return !(listing.item?.attributes ?? []).some((attr) => {
+      const id = Number(attr.defindex);
+      if (SPECIAL_ATTRIBUTES.has(id)) return true;
+      if (id === KILLSTREAK_TIER) return !item.killstreak;
+      if (id === FESTIVIZED) return !item.festivized;
+      return false;
+    });
+  }
+  function summarize(listings2, keyRef, item = {}) {
+    const sells = listings2.filter((l) => l.intent === "sell").map((l) => l.currencies ?? {});
+    const buys = listings2.filter((l) => l.intent === "buy" && isPlainBuyOrder(l, item)).map((l) => l.currencies ?? {});
+    const top = buys.slice(0, STABILITY_COUNT).map((c) => toScrap(c, keyRef));
+    return {
+      sell: sells[0] ? { keys: sells[0].keys ?? 0, metal: sells[0].metal ?? 0, usd: sells[0].usd ?? 0 } : null,
+      buy: buys[0] ? { keys: buys[0].keys ?? 0, metal: buys[0].metal ?? 0 } : null,
+      sellerCount: sells.length,
+      buyerCount: buys.length,
+      stability: stability(top)
+    };
+  }
+  async function bptfOrders(sku, item = {}) {
+    return cached(cacheKey(sku), TTL2, async () => {
+      const data = await gmJson(`https://backpack.tf/api/classifieds/listings/snapshot?sku=${encodeURIComponent(sku)}&appid=440`);
+      if (data?.message) throw new Error(data.message);
+      return summarize(data?.listings ?? [], await keyPriceRef(), item);
+    });
+  }
+  function ordersCacheAgeMinutes(sku) {
+    const age = cacheAge(cacheKey(sku));
+    return age == null ? null : Math.round(age / 6e4);
+  }
+
+  // scripts/steam-market-helper/src/bptf-prices.js
+  var STN_TTL = 10 * 60 * 1e3;
+  var STN_TIMEOUT = 8e3;
+  var STN_RETRY_AFTER = 60 * 1e3;
+  var STN_MAX_NAMES = 60;
+  var BPTF_GAP = 1e3;
+  var prices = /* @__PURE__ */ new Map();
+  var listeners2 = /* @__PURE__ */ new Set();
+  var queue = /* @__PURE__ */ new Map();
+  var flushTimer = null;
+  var stnDownUntil = 0;
+  var bptfChain = Promise.resolve();
+  function onPrices(fn) {
+    listeners2.add(fn);
+  }
+  function notify() {
+    listeners2.forEach((fn) => fn());
+  }
+  function stnName(marketName2, effectName2) {
+    if (!effectName2 || !/^Unusual /.test(marketName2 ?? "")) return null;
+    const base = marketName2.slice("Unusual ".length);
+    if (/Killstreak|\((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle Scarred)\)/.test(base)) return null;
+    return `Unusual ${effectName2} ${base}`;
+  }
+  function bptfPrice(item, marketName2, effectName2, effectId2, config) {
+    const name = stnName(marketName2, effectName2);
+    if (!name) return void 0;
+    if (prices.has(name)) return prices.get(name) ?? void 0;
+    prices.set(name, null);
+    queue.set(name, { item, effectName: effectName2, effectId: effectId2 });
+    clearTimeout(flushTimer);
+    flushTimer = setTimeout(() => flush(config), 300);
+    return void 0;
+  }
+  async function flush(config) {
+    const batch = queue;
+    queue = /* @__PURE__ */ new Map();
+    let left = [...batch.keys()];
+    const { url, token } = config();
+    if (url && token && Date.now() >= stnDownUntil) {
+      try {
+        left = await fromStn(left, url, token);
+      } catch (err) {
+        console.warn("[Potato Market] STN server:", err.message, "— using backpack.tf");
+        stnDownUntil = Date.now() + STN_RETRY_AFTER;
+        left = left.filter((name) => !prices.get(name));
+      }
+      notify();
+    }
+    for (const name of left) {
+      const { item, effectId: effectId2 } = batch.get(name);
+      bptfChain = bptfChain.then(() => fromBptf(name, item, effectId2)).then(notify, notify);
+    }
+  }
+  function cacheKey2(name) {
+    return `stn_bp:${name}`;
+  }
+  async function fromStn(names, url, token) {
+    const missing = [];
+    for (const name of names) {
+      const entry = GM_getValue(cacheKey2(name), null);
+      if (entry && Date.now() - entry.at < STN_TTL) prices.set(name, entry.value);
+      else missing.push(name);
+    }
+    for (let i = 0; i < missing.length; i += STN_MAX_NAMES) {
+      const chunk = missing.slice(i, i + STN_MAX_NAMES);
+      const query = chunk.map((n) => `names=${encodeURIComponent(n)}`).join("&");
+      const data = await gmJson(`${url.replace(/\/+$/, "")}/ext/bptf-prices?${query}`, {
+        headers: { Authorization: `Token ${token}` },
+        timeout: STN_TIMEOUT
+      });
+      for (const name of chunk) {
+        const price = fromStnItem(data?.items?.[name], data?.key_price_ref);
+        GM_setValue(cacheKey2(name), { at: Date.now(), value: price });
+        prices.set(name, price);
+      }
+    }
+    return [];
+  }
+  function fromStnItem(info, keyRef) {
+    const keys = (ref) => ref > 0 && keyRef > 0 ? ref / keyRef : null;
+    return {
+      buyKeys: keys(info?.price),
+      sellKeys: keys(info?.lowest_sell),
+      anyEffect: info?.any_effect_price != null && info.any_effect_price === info?.price && info.price !== info?.own_price,
+      sellers: info?.sellers ?? 0,
+      botSellers: info?.bot_sellers ?? 0,
+      updatedAt: info?.snapshot_time ? info.snapshot_time * 1e3 : null,
+      source: "stn"
+    };
+  }
+  var wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  async function fromBptf(name, item, effectId2) {
+    if (item?.defindex == null || !effectId2) {
+      prices.set(name, merge(null, null, 0, "bptf"));
+      return;
+    }
+    const own = `${item.defindex};5;u${effectId2}`;
+    const any = `${item.defindex};5`;
+    const fresh = (sku) => ordersCacheAgeMinutes(sku) != null && ordersCacheAgeMinutes(sku) < 30;
+    try {
+      if (!fresh(any)) await wait(BPTF_GAP);
+      const anyOrders = await bptfOrders(any).catch(() => null);
+      if (!fresh(own)) await wait(BPTF_GAP);
+      const ownOrders = await bptfOrders(own);
+      prices.set(name, { ...merge(ownOrders, anyOrders, await keyPriceRef(), "bptf"), updatedAt: Date.now() - (ordersCacheAgeMinutes(own) ?? 0) * 6e4 });
+    } catch (err) {
+      console.warn("[Potato Market] backpack.tf snapshot:", own, err.message);
+      prices.set(name, merge(null, null, 0, "bptf"));
+    }
+  }
+  function merge(own, any, keyRef, source) {
+    const keys = (c) => c && keyRef > 0 ? (c.keys ?? 0) + (c.metal ?? 0) / keyRef : null;
+    const ownBuy = keys(own?.buy);
+    const anyBuy = keys(any?.buy);
+    const buyKeys = Math.max(ownBuy ?? 0, anyBuy ?? 0) || null;
+    return {
+      buyKeys,
+      sellKeys: keys(own?.sell) || null,
+      anyEffect: anyBuy != null && anyBuy === buyKeys && anyBuy !== ownBuy,
+      sellers: own?.sellerCount ?? 0,
+      botSellers: null,
+      updatedAt: null,
+      source
+    };
+  }
+  function formatSide(keys, refPerKey2, showRef) {
+    if (!(keys > 0)) return "—";
+    if (keys < 1 || showRef) return priceParts(refToKeysAndRef(keys * refPerKey2, refPerKey2)).join(" ");
+    return keys.toFixed(2);
+  }
+  function bpLine({ buyKeys, sellKeys }, { refPerKey: refPerKey2, showRef }) {
+    const decimal = !showRef && [buyKeys, sellKeys].every((k) => !(k > 0) || k >= 1);
+    const buy = formatSide(buyKeys, refPerKey2, !decimal);
+    const sell = formatSide(sellKeys, refPerKey2, !decimal);
+    return `bp ${buy} / ${sell}${decimal && (buyKeys > 0 || sellKeys > 0) ? " keys" : ""}`;
+  }
+  function isDeal(listingKeys, { buyKeys }) {
+    return buyKeys > 0 && listingKeys > 0 && listingKeys <= buyKeys;
+  }
+  function ago(ms) {
+    const minutes = Math.round((Date.now() - ms) / 6e4);
+    if (minutes < 60) return `${Math.max(0, minutes)} min ago`;
+    const hours = Math.round(minutes / 60);
+    return hours < 48 ? `${hours} h ago` : `${Math.round(hours / 24)} days ago`;
+  }
+  function bpTooltip(price, options) {
+    const side = (keys) => formatSide(keys, options.refPerKey, options.showRef) + (keys >= 1 && !options.showRef ? " keys" : "");
+    const lines = [
+      `backpack.tf for this effect (${price.source === "stn" ? "STN server" : "backpack.tf snapshot"})`,
+      `Best buy order: ${price.buyKeys > 0 ? side(price.buyKeys) + (price.anyEffect ? " (any-effect order)" : "") : "none"}`,
+      `Lowest sell: ${price.sellKeys > 0 ? side(price.sellKeys) : "none"}, ${price.sellers} seller${price.sellers === 1 ? "" : "s"}` + (price.botSellers ? ` (${price.botSellers} bot${price.botSellers === 1 ? "" : "s"})` : "")
+    ];
+    if (price.source === "stn") lines.push(price.updatedAt ? `Snapshot ${ago(price.updatedAt)}` : "Never snapshotted: only listings the live feed has seen");
+    else if (price.updatedAt) lines.push(`Fetched ${ago(price.updatedAt)}`);
+    return lines.join("\n");
+  }
+
   // scripts/steam-market-helper/src/settings.js
+  var localSecrets = typeof define_LOCAL_SECRETS_default !== "undefined" ? define_LOCAL_SECRETS_default : {};
   var DEFAULTS = {
     keyPrice: 0,
     // in wallet currency; 0 = use the Steam market's lowest key price
@@ -832,6 +1050,10 @@
     showRef: false,
     showLinks: true,
     showKillstreak: true,
+    showBptf: true,
+    stnUrl: "",
+    // your own STN Unusuals server (its Settings → Userscript shows the URL and token)
+    stnToken: "",
     enablePriceDB: true,
     enableNavigator: true,
     hideDescriptions: false
@@ -839,12 +1061,19 @@
   function setting(key) {
     return GM_getValue(key, DEFAULTS[key]);
   }
+  function stnServer() {
+    return {
+      url: (setting("stnUrl") || localSecrets.STN_URL || "").trim(),
+      token: (setting("stnToken") || localSecrets.STN_TOKEN || "").trim()
+    };
+  }
   var CHECKBOXES = [
     ["showKeys", "Show ~keys above prices (ref under 1 key)"],
     ["showFees", "Also show what the seller gets after the 13% fee"],
     ["showRef", "Keys + ref instead of decimal keys"],
     ["showLinks", "Site buttons on each listing"],
     ["showKillstreak", "Killstreak sheen / killstreaker / Fabricator parts"],
+    ["showBptf", "backpack.tf buy / sell for each unusual effect"],
     ["enablePriceDB", "PriceDB buttons (looks up the item's SKU)"],
     ["enableNavigator", "Quick navigator (quality, killstreak, wear…)"],
     ["hideDescriptions", "Hide the item's description text"]
@@ -853,6 +1082,8 @@
     document.getElementById("potato-market-settings")?.remove();
     const keyInput = el("input", { type: "text", inputMode: "decimal", value: setting("keyPrice") || "", placeholder: autoKeyPrice2 ? `auto: ${autoKeyPrice2}` : "auto" });
     const refInput = el("input", { type: "text", inputMode: "decimal", value: setting("refPerKey") || "", placeholder: autoRefPerKey ? `auto: ${autoRefPerKey}` : "auto" });
+    const stnUrlInput = el("input", { type: "text", value: setting("stnUrl"), placeholder: localSecrets.STN_URL ? "from secrets.local.json" : "empty = backpack.tf directly" });
+    const stnTokenInput = el("input", { type: "password", value: setting("stnToken"), placeholder: localSecrets.STN_TOKEN ? "from secrets.local.json" : "", autocomplete: "off" });
     const boxes = CHECKBOXES.map(([key, label]) => {
       const input = el("input", { type: "checkbox", checked: setting(key) });
       return { key, input, row: el("label", {}, input, " ", label) };
@@ -865,6 +1096,10 @@
       keyInput,
       el("label", {}, "Ref per key, empty = auto"),
       refInput,
+      el("label", {}, "STN server URL (backpack.tf prices per effect)"),
+      stnUrlInput,
+      el("label", {}, "STN token (STN Settings → Userscript)"),
+      stnTokenInput,
       el("hr"),
       ...boxes.map((b) => b.row),
       el(
@@ -875,6 +1110,8 @@
           onclick: () => {
             GM_setValue("keyPrice", parseMoney(keyInput.value));
             GM_setValue("refPerKey", parseMoney(refInput.value));
+            GM_setValue("stnUrl", stnUrlInput.value.trim());
+            GM_setValue("stnToken", stnTokenInput.value.trim());
             for (const { key, input } of boxes) GM_setValue(key, input.checked);
             location.reload();
           }
@@ -930,6 +1167,8 @@
 }
 .potato-keys { color: #66c0f4; }
 .potato-keys-fees { color: #8f98a0; font-size: 11px; }
+.potato-bptf { color: #8f98a0; font-size: 11px; cursor: help; }
+.potato-bptf.is-deal { color: #a4d007; font-weight: bold; }
 
 .potato-market-panel {
     display: flex;
@@ -1050,6 +1289,18 @@ Seller gets ${afterFees.slice(1)} after Steam's 13% fee`
     if (setting("showFees")) node.append(el("div", { className: "potato-keys-fees" }, `${afterFees} after fees`));
     return node;
   }
+  function addBptfLine(row, item, marketName2, effectName2, price) {
+    const host = row.querySelector(".potato-market-price");
+    if (!host || host.querySelector(".potato-bptf")) return;
+    const bp = bptfPrice(item, marketName2, effectName2, effectId(effectName2), stnServer);
+    if (!bp) return;
+    const options = { refPerKey, showRef: setting("showRef") };
+    const listingKeys = keyPrice > 0 ? price / keyPrice : 0;
+    host.append(el("div", {
+      className: "potato-bptf" + (isDeal(listingKeys, bp) ? " is-deal" : ""),
+      title: bpTooltip(bp, options)
+    }, bpLine(bp, options)));
+  }
   function linkButtons(item) {
     return LINK_KEYS.map(([key, label]) => {
       const url = SITES[key].url(item);
@@ -1133,8 +1384,9 @@ Seller gets ${afterFees.slice(1)} after Steam's 13% fee`
     } }, ...children);
   }
   function decorateListingRows(item, marketName2) {
+    const wantBptf = setting("showBptf") && stnName(marketName2, "x") != null;
     for (const row of document.querySelectorAll('a[href*="detail="]')) {
-      if (row.querySelector(".potato-market-row") && row.querySelector(".potato-market-price")) continue;
+      if (row.querySelector(".potato-market-row") && row.querySelector(".potato-market-price") && (!wantBptf || row.querySelector(".potato-bptf"))) continue;
       const listingId = new URL(row.getAttribute("href"), location.href).searchParams.get("detail");
       const listing = getListing(listingId);
       if (!listing) continue;
@@ -1142,9 +1394,10 @@ Seller gets ${afterFees.slice(1)} after Steam's 13% fee`
       const effectName2 = effectFromDescriptions(lines);
       const rowItem = effectName2 ? { ...item, effectName: effectName2, effectId: effectId(effectName2) } : item;
       if (!row.querySelector(".potato-market-price")) {
-        const price = keyConversion(buyerPrice(listing));
+        const price = keyConversion(buyerPrice(listing)) ?? (wantBptf && effectName2 ? el("div", { className: "potato-market-price" }) : null);
         if (price) placePrice(row, price);
       }
+      if (wantBptf && effectName2) addBptfLine(row, item, marketName2, effectName2, buyerPrice(listing));
       if (row.querySelector(".potato-market-row")) continue;
       const tags = [];
       if (setting("showLinks")) tags.push(...linkButtons(rowItem));
@@ -1242,6 +1495,7 @@ Seller gets ${afterFees.slice(1)} after Steam's 13% fee`
       update();
     };
     onListings(update);
+    onPrices(update);
     onDomChange(update);
     await route();
     setInterval(route, 500);
