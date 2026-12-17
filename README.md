@@ -305,14 +305,18 @@ replaced the market.
 - **Fabricators:** how many parts were already added (`-12 B -2 P`), highlighted when it's a lot.
 - **Price in keys** right above the listing's price: `~12.40 keys`, or `~4.22 ref` when it's
   under 1 key. Hover it to see what the seller gets after Steam's 13% fee.
-- **backpack.tf for that effect** (Unusual and Strange Unusual hats and taunts): `bp 6.43 / 6.00 keys` is the lowest
-  sell listing / best buy order for the listing's own effect. Steam lists every effect under
-  one page, so this is the per-effect price Steam doesn't show. The buy order includes "any
-  effect" orders for the hat, and buy orders for painted or spelled items are left out. The line
-  turns **green** when the listing costs no more than the bp buy order. Hover for the sellers and
-  how fresh the data is. The prices come straight from backpack.tf's snapshot API, one effect at a
-  time and cached for 30 minutes. If you run your own STN Unusuals server, they come from that
-  instead, in one request per page (see Settings).
+- **backpack.tf for that effect** (Unusual and Strange Unusual hats and taunts, not Killstreak
+  or War Paint unusuals): `bp 6.43 / 6.00 keys` is the **lowest sell listing / best buy order**
+  for the listing's own effect, `—` when there is none. Steam lists every effect under one page,
+  so this is the per-effect price Steam doesn't show. The buy order includes "any effect" orders
+  for the hat, and buy orders for painted or spelled items are left out. The line turns **green**
+  when the listing costs no more than the bp buy order. Hover for the sellers, whether the buy
+  order is an any-effect one, and how fresh the data is.
+  - **Where the prices come from:** backpack.tf's snapshot API with your backpack.tf login (be
+    logged in there), one effect about every second, cached for 30 minutes.
+  - **With your own STN Unusuals server** (see Settings): plain Unusuals come from it in one
+    request per page, cached for 10 minutes. Strange Unusuals, effects it has no listings for,
+    and any time it can't be reached (e.g. away from home) still go to backpack.tf.
 
 ### On the item
 
@@ -328,7 +332,7 @@ replaced the market.
 
 - Site buttons, and the price in keys (or ref) above each result's price.
 
-> 📸 **Screenshot:** a listing page (grid view) of an Unusual hat with the site buttons, effect and keys price on each card → save as `docs/images/steam-market-helper/listings-grid.png`
+> 📸 **Screenshot:** a listing page (grid view) of an Unusual hat with the site buttons, effect, keys price and `bp` sell / buy line on each card → save as `docs/images/steam-market-helper/listings-grid.png`
 <!-- ![Listings in grid view](docs/images/steam-market-helper/listings-grid.png) -->
 
 > 📸 **Screenshot:** the same in list view → save as `docs/images/steam-market-helper/listings-list.png`
@@ -358,7 +362,7 @@ The ⚙ button at the bottom right of the market (or Tampermonkey menu → **Mar
 | Site buttons on each listing | on |
 | Killstreak / Fabricator tags | on |
 | backpack.tf sell / buy for each unusual effect | on |
-| STN server URL and token | Empty = ask backpack.tf directly. Only for your own STN Unusuals server (its Settings → Userscript shows both). They stay in Tampermonkey's storage on your PC. |
+| STN server URL and token | Empty = ask backpack.tf directly. Only for your own STN Unusuals server (its Settings → Userscript shows both). They stay in Tampermonkey's storage on your PC. On the first request Tampermonkey asks about the server's host: choose **Always allow domain**. |
 | PriceDB buttons | on |
 | Quick navigator | on |
 | Hide the item's description text | off |
@@ -493,7 +497,8 @@ npm run update-data                    # refresh collections, grades, effects (d
 ### Layout
 
 ```
-scripts/<slug>/meta.js       the script's header: name, version, @match, @connect, @grant, credits
+scripts/<slug>/meta.js       the script's header: name, version, @match, @connect, @grant, credits,
+                             devConnect (hosts for the local build only, see API keys below)
 scripts/<slug>/src/main.js   entry point (+ its own modules and style.css)
 shared/                      code used by several scripts: item names and SKUs, site links,
                              currency, schema data, Tampermonkey helpers, DOM helpers
