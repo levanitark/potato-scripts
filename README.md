@@ -305,21 +305,24 @@ replaced the market.
 - **Fabricators:** how many parts were already added (`-12 B -2 P`), highlighted when it's a lot.
 - **Price in keys** right above the listing's price: `~12.40 keys`, or `~4.22 ref` when it's
   under 1 key. Hover it to see what the seller gets after Steam's 13% fee.
-- **backpack.tf for that effect** (Unusual and Strange Unusual hats and taunts, not Killstreak
-  or War Paint unusuals): `bp 6.43 / 6.00 keys` is the **lowest sell listing / best buy order**
-  for the listing's own effect, `—` when there is none. Steam lists every effect under one page,
-  so this is the per-effect price Steam doesn't show. The buy order includes "any effect" orders
-  for the hat, and buy orders for painted or spelled items are left out. The line turns **green**
-  when the listing costs no more than the bp buy order. Hover for the sellers, whether the buy
-  order is an any-effect one, and how fresh the data is.
-- **backpack.tf for the item** (everything else: Strange, Unique, Genuine, Vintage, killstreak
-  weapons…): the same `bp` sell / buy line, one price for the whole page, since every listing is
-  the same item. Buy orders for painted, parted or spelled items are left out.
+- **backpack.tf sell / buy** under the keys price: `bp 6.43 / 6.00 keys` is the **lowest sell
+  listing / best buy order** on backpack.tf, `—` when there is none. The line turns **green** when
+  the listing costs no more than the bp buy order. Hover for the sellers, how fresh the data is
+  and, for unusuals, whether the buy order is an any-effect one. Buy orders for painted, parted or
+  spelled items are left out.
+  - **Unusual and Strange Unusual hats and taunts:** priced for **the listing's own effect**.
+    Steam lists every effect under one page, so this is the per-effect price Steam doesn't show.
+    The buy order includes "any effect" orders for the hat.
+  - **Every other item** (Strange, Unique, Genuine, Vintage, Haunted, killstreak weapons…): one
+    price for the whole page, since every listing is the same item. Killstreak and Festivized
+    buy orders only count when the page's item is one.
+  - **No line** on Killstreak or War Paint unusuals (Steam's market name doesn't say enough to
+    price them), or on search results.
   - **Where the prices come from:** backpack.tf's snapshot API with your backpack.tf login (be
-    logged in there), one effect (or item) about every second, cached for 30 minutes.
+    logged in there), one effect or item about every second, cached for 30 minutes.
   - **With your own STN Unusuals server** (see Settings): plain Unusuals come from it in one
     request per page, cached for 10 minutes. Strange Unusuals, effects it has no listings for,
-    and any time it can't be reached (e.g. away from home) still go to backpack.tf.
+    other items, and any time it can't be reached (e.g. away from home) still go to backpack.tf.
 
 ### On the item
 
@@ -333,10 +336,14 @@ replaced the market.
 
 ### On search results
 
-- Site buttons, and the price in keys (or ref) above each result's price.
+- Site buttons, and the price in keys (or ref) above each result's price (no backpack.tf line:
+  that would be one backpack.tf request per result).
 
 > 📸 **Screenshot:** a listing page (grid view) of an Unusual hat with the site buttons, effect, keys price and `bp` sell / buy line on each card → save as `docs/images/steam-market-helper/listings-grid.png`
 <!-- ![Listings in grid view](docs/images/steam-market-helper/listings-grid.png) -->
+
+> 📸 **Screenshot:** a listing page of a non-unusual item (e.g. Strange Sheriff's Stetson) with the same `bp` sell / buy line on each card → save as `docs/images/steam-market-helper/listings-item.png`
+<!-- ![backpack.tf line on a non-unusual item](docs/images/steam-market-helper/listings-item.png) -->
 
 > 📸 **Screenshot:** the same in list view → save as `docs/images/steam-market-helper/listings-list.png`
 <!-- ![Listings in list view](docs/images/steam-market-helper/listings-list.png) -->
