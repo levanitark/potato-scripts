@@ -4,6 +4,14 @@ Each script has its own version (shown in Tampermonkey). Entries are grouped by 
 
 ## 2026-12-17
 
+### Steam Market Helper 1.2.2
+- The backpack.tf line is now sell / buy: `bp 6.43 / 6.00 keys` is the lowest sell listing, then
+  the best buy order (the tooltip lists them in the same order).
+- Strange Unusuals (e.g. Strange Unusual California Cap) get the line too, priced as Strange on
+  backpack.tf, with their own any-effect orders. They always come from backpack.tf: the STN
+  server doesn't keep them up to date.
+- An effect the STN server has no listings for is looked up on backpack.tf instead.
+
 ### Steam Market Helper 1.2.1
 - Fixed: the backpack.tf fallback showed `bp — / —` on every listing. backpack.tf's snapshot API
   wants the item's name ("Nuts n' Bolts Brain-Warming Wear"), not a numeric SKU.

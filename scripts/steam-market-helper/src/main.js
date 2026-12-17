@@ -72,7 +72,7 @@ function keyConversion(price) {
     return node;
 }
 
-// "bp 6.00 / 6.43 keys" under the ~keys line: backpack.tf's best buy order / lowest sell for the
+// "bp 6.43 / 6.00 keys" under the ~keys line: backpack.tf's lowest sell / best buy order for the
 // listing's effect. Green when the listing costs no more than the buy order.
 function addBptfLine(row, marketName, effectName, price) {
     const host = row.querySelector(".potato-market-price");

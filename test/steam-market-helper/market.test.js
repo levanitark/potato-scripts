@@ -58,6 +58,7 @@ test("STN names for plain unusuals only", () => {
     assert.equal(stnName("Unusual Brain-Warming Wear", "Nuts n' Bolts"), "Unusual Nuts n' Bolts Brain-Warming Wear");
     assert.equal(stnName("Unusual Taunt: The Schadenfreude", "Showstopper"), "Unusual Showstopper Taunt: The Schadenfreude");
     assert.equal(stnName("Unusual Brain-Warming Wear", null), null);
+    assert.equal(stnName("Strange Unusual California Cap", "Vivid Plasma"), "Strange Unusual Vivid Plasma California Cap");
     assert.equal(stnName("Strange Rocket Launcher", "Isotope"), null);
     assert.equal(stnName("Unusual Professional Killstreak Rocket Launcher", "Isotope"), null);
     assert.equal(stnName("Unusual Sandcats Rocket Launcher (Factory New)", "Isotope"), null);
@@ -66,6 +67,8 @@ test("STN names for plain unusuals only", () => {
 test("snapshot API names are backpack.tf item names, not numeric SKUs", () => {
     assert.deepEqual(snapshotNames("Unusual Brain-Warming Wear", "Nuts n' Bolts"),
         { own: "Nuts n' Bolts Brain-Warming Wear", any: "Unusual Brain-Warming Wear" });
+    assert.deepEqual(snapshotNames("Strange Unusual California Cap", "Vivid Plasma"),
+        { own: "Strange Vivid Plasma California Cap", any: "Strange Unusual California Cap" });
 });
 
 test("STN server answer → keys, any-effect order flagged", () => {
@@ -99,13 +102,13 @@ test("backpack.tf fallback: the higher of the effect's own and the any-effect bu
 
 test("bp line formatting", () => {
     const options = { refPerKey: 80, showRef: false };
-    assert.equal(bpLine({ buyKeys: 6, sellKeys: 6.43 }, options), "bp 6.00 / 6.43 keys");
-    assert.equal(bpLine({ buyKeys: null, sellKeys: 6.43 }, options), "bp — / 6.43 keys");
+    assert.equal(bpLine({ buyKeys: 6, sellKeys: 6.43 }, options), "bp 6.43 / 6.00 keys");
+    assert.equal(bpLine({ buyKeys: null, sellKeys: 6.43 }, options), "bp 6.43 / — keys");
     assert.equal(bpLine({ buyKeys: null, sellKeys: null }, options), "bp — / —");
-    assert.equal(bpLine({ buyKeys: 0.5, sellKeys: 2 }, options), "bp 40 ref / 2 keys");
-    assert.equal(bpLine({ buyKeys: 5.125, sellKeys: 6 }, { refPerKey: 80, showRef: true }), "bp 5 keys 10 ref / 6 keys");
+    assert.equal(bpLine({ buyKeys: 0.5, sellKeys: 2 }, options), "bp 2 keys / 40 ref");
+    assert.equal(bpLine({ buyKeys: 5.125, sellKeys: 6 }, { refPerKey: 80, showRef: true }), "bp 6 keys / 5 keys 10 ref");
     assert.match(bpTooltip({ buyKeys: 6, sellKeys: 6.43, anyEffect: true, sellers: 4, botSellers: 3, updatedAt: null, source: "stn" }, options),
-        /Best buy order: 6\.00 keys \(any-effect order\)\nLowest sell: 6\.43 keys, 4 sellers \(3 bots\)\nNever snapshotted/);
+        /Lowest sell: 6\.43 keys, 4 sellers \(3 bots\)\nBest buy order: 6\.00 keys \(any-effect order\)\nNever snapshotted/);
 });
 
 test("deal: the listing costs no more than the bp buy order", () => {

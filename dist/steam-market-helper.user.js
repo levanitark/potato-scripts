@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         = Potato = Steam Market Helper
 // @namespace    https://github.com/levanitark/potato-scripts
-// @version      1.2.1
-// @description  TF2 on the new Steam Community Market: site buttons, unusual effect, killstreak sheen/killstreaker and Fabricator parts on every listing, prices in keys, backpack.tf buy / sell for each unusual effect, PriceDB buttons, collection & grade and a quick navigator.
+// @version      1.2.2
+// @description  TF2 on the new Steam Community Market: site buttons, unusual effect, killstreak sheen/killstreaker and Fabricator parts on every listing, prices in keys, backpack.tf sell / buy for each unusual effect, PriceDB buttons, collection & grade and a quick navigator.
 // @author       Potato
 // @homepageURL  https://github.com/levanitark/potato-scripts#steam-market-helper
 // @supportURL   https://github.com/levanitark/potato-scripts/issues
@@ -899,11 +899,15 @@
   function notify() {
     listeners2.forEach((fn) => fn());
   }
+  function unusualName(marketName2) {
+    const match = String(marketName2 ?? "").match(/^(Strange )?Unusual (.+)$/);
+    if (!match || /Killstreak|\((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle Scarred)\)/.test(match[2])) return null;
+    return { strange: !!match[1], base: match[2] };
+  }
   function stnName(marketName2, effectName2) {
-    if (!effectName2 || !/^Unusual /.test(marketName2 ?? "")) return null;
-    const base = marketName2.slice("Unusual ".length);
-    if (/Killstreak|\((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle Scarred)\)/.test(base)) return null;
-    return `Unusual ${effectName2} ${base}`;
+    const parsed = effectName2 && unusualName(marketName2);
+    if (!parsed) return null;
+    return `${parsed.strange ? "Strange " : ""}Unusual ${effectName2} ${parsed.base}`;
   }
   function bptfPrice(marketName2, effectName2, config) {
     const name = stnName(marketName2, effectName2);
@@ -918,11 +922,12 @@
   async function flush(config) {
     const batch = queue;
     queue = /* @__PURE__ */ new Map();
+    const plain = [...batch.keys()].filter((name) => !name.startsWith("Strange "));
     let left = [...batch.keys()];
     const { url, token } = config();
-    if (url && token && Date.now() >= stnDownUntil) {
+    if (url && token && plain.length && Date.now() >= stnDownUntil) {
       try {
-        left = await fromStn(left, url, token);
+        left = [...left.filter((name) => !plain.includes(name)), ...await fromStn(plain, url, token)];
       } catch (err) {
         console.warn("[Potato Market] STN server:", err.message, "— using backpack.tf");
         stnDownUntil = Date.now() + STN_RETRY_AFTER;
@@ -940,9 +945,14 @@
   }
   async function fromStn(names, url, token) {
     const missing = [];
+    const empty = [];
+    const use = (name, price) => {
+      if (price.buyKeys > 0 || price.sellKeys > 0) prices.set(name, price);
+      else empty.push(name);
+    };
     for (const name of names) {
       const entry = GM_getValue(cacheKey2(name), null);
-      if (entry && Date.now() - entry.at < STN_TTL) prices.set(name, entry.value);
+      if (entry && Date.now() - entry.at < STN_TTL) use(name, entry.value);
       else missing.push(name);
     }
     for (let i = 0; i < missing.length; i += STN_MAX_NAMES) {
@@ -955,10 +965,10 @@
       for (const name of chunk) {
         const price = fromStnItem(data?.items?.[name], data?.key_price_ref);
         GM_setValue(cacheKey2(name), { at: Date.now(), value: price });
-        prices.set(name, price);
+        use(name, price);
       }
     }
-    return [];
+    return empty;
   }
   function fromStnItem(info, keyRef) {
     const keys = (ref) => ref > 0 && keyRef > 0 ? ref / keyRef : null;
@@ -974,7 +984,8 @@
   }
   var wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   function snapshotNames(marketName2, effectName2) {
-    return { own: `${effectName2} ${marketName2.slice("Unusual ".length)}`, any: marketName2 };
+    const { strange, base } = unusualName(marketName2);
+    return { own: `${strange ? "Strange " : ""}${effectName2} ${base}`, any: marketName2 };
   }
   async function fromBptf(name, marketName2, effectName2) {
     const { own, any } = snapshotNames(marketName2, effectName2);
@@ -1014,7 +1025,7 @@
     const decimal = !showRef && [buyKeys, sellKeys].every((k) => !(k > 0) || k >= 1);
     const buy = formatSide(buyKeys, refPerKey2, !decimal);
     const sell = formatSide(sellKeys, refPerKey2, !decimal);
-    return `bp ${buy} / ${sell}${decimal && (buyKeys > 0 || sellKeys > 0) ? " keys" : ""}`;
+    return `bp ${sell} / ${buy}${decimal && (buyKeys > 0 || sellKeys > 0) ? " keys" : ""}`;
   }
   function isDeal(listingKeys, { buyKeys }) {
     return buyKeys > 0 && listingKeys > 0 && listingKeys <= buyKeys;
@@ -1029,8 +1040,8 @@
     const side = (keys) => formatSide(keys, options.refPerKey, options.showRef) + (keys >= 1 && !options.showRef ? " keys" : "");
     const lines = [
       `backpack.tf for this effect (${price.source === "stn" ? "STN server" : "backpack.tf snapshot"})`,
-      `Best buy order: ${price.buyKeys > 0 ? side(price.buyKeys) + (price.anyEffect ? " (any-effect order)" : "") : "none"}`,
-      `Lowest sell: ${price.sellKeys > 0 ? side(price.sellKeys) : "none"}, ${price.sellers} seller${price.sellers === 1 ? "" : "s"}` + (price.botSellers ? ` (${price.botSellers} bot${price.botSellers === 1 ? "" : "s"})` : "")
+      `Lowest sell: ${price.sellKeys > 0 ? side(price.sellKeys) : "none"}, ${price.sellers} seller${price.sellers === 1 ? "" : "s"}` + (price.botSellers ? ` (${price.botSellers} bot${price.botSellers === 1 ? "" : "s"})` : ""),
+      `Best buy order: ${price.buyKeys > 0 ? side(price.buyKeys) + (price.anyEffect ? " (any-effect order)" : "") : "none"}`
     ];
     if (price.source === "stn") lines.push(price.updatedAt ? `Snapshot ${ago(price.updatedAt)}` : "Never snapshotted: only listings the live feed has seen");
     else if (price.updatedAt) lines.push(`Fetched ${ago(price.updatedAt)}`);
@@ -1072,7 +1083,7 @@
     ["showRef", "Keys + ref instead of decimal keys"],
     ["showLinks", "Site buttons on each listing"],
     ["showKillstreak", "Killstreak sheen / killstreaker / Fabricator parts"],
-    ["showBptf", "backpack.tf buy / sell for each unusual effect"],
+    ["showBptf", "backpack.tf sell / buy for each unusual effect"],
     ["enablePriceDB", "PriceDB buttons (looks up the item's SKU)"],
     ["enableNavigator", "Quick navigator (quality, killstreak, wear…)"],
     ["hideDescriptions", "Hide the item's description text"]

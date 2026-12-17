@@ -10,7 +10,7 @@
 //      spaced out, plus one for the any-effect buy orders. Its "sku" parameter is backpack.tf's
 //      item name: "Nuts n' Bolts Brain-Warming Wear", and "Unusual Brain-Warming Wear" for the
 //      any-effect orders; a numeric SKU ("30827;5;u31") finds nothing.
-// Prices are kept in keys: { buyKeys, sellKeys, anyEffect, sellers, botSellers, updatedAt, source }.
+// Shown as "bp <lowest sell> / <best buy order> keys". Prices are kept in keys: { buyKeys, sellKeys, anyEffect, sellers, botSellers, updatedAt, source }.
 
 import { gmJson } from "../../../shared/gm.js";
 import { bptfOrders, ordersCacheAgeMinutes } from "../../../shared/bptf-orders.js";
@@ -38,13 +38,20 @@ function notify() {
     listeners.forEach(fn => fn());
 }
 
-// Only plain unusuals (hats, taunts): "Unusual <name>" on Steam. Killstreak / Strange / War Paint
-// unusuals have other names on backpack.tf, and Steam's market name doesn't say all of it.
+// Unusual hats and taunts, Strange or not: "Unusual <name>" / "Strange Unusual <name>" on Steam.
+// Killstreak and War Paint unusuals are left out: Steam's market name doesn't say all backpack.tf needs.
+export function unusualName(marketName) {
+    const match = String(marketName ?? "").match(/^(Strange )?Unusual (.+)$/);
+    if (!match || /Killstreak|\((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle Scarred)\)/.test(match[2])) return null;
+    return { strange: !!match[1], base: match[2] };
+}
+
+// The name the STN server knows: "Unusual Nuts n' Bolts Brain-Warming Wear",
+// "Strange Unusual Vivid Plasma California Cap".
 export function stnName(marketName, effectName) {
-    if (!effectName || !/^Unusual /.test(marketName ?? "")) return null;
-    const base = marketName.slice("Unusual ".length);
-    if (/Killstreak|\((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle Scarred)\)/.test(base)) return null;
-    return `Unusual ${effectName} ${base}`;
+    const parsed = effectName && unusualName(marketName);
+    if (!parsed) return null;
+    return `${parsed.strange ? "Strange " : ""}Unusual ${effectName} ${parsed.base}`;
 }
 
 // The price for a listing's effect: a price object, undefined while it loads (asked for now).
@@ -62,11 +69,14 @@ export function bptfPrice(marketName, effectName, config) {
 async function flush(config) {
     const batch = queue;
     queue = new Map();
+    // Strange unusuals go to backpack.tf: the server keeps neither their listings up to date nor
+    // their any-effect orders ("Strange Unusual <hat>").
+    const plain = [...batch.keys()].filter(name => !name.startsWith("Strange "));
     let left = [...batch.keys()];
     const { url, token } = config();
-    if (url && token && Date.now() >= stnDownUntil) {
+    if (url && token && plain.length && Date.now() >= stnDownUntil) {
         try {
-            left = await fromStn(left, url, token);
+            left = [...left.filter(name => !plain.includes(name)), ...await fromStn(plain, url, token)];
         } catch (err) {
             console.warn("[Potato Market] STN server:", err.message, "— using backpack.tf");
             stnDownUntil = Date.now() + STN_RETRY_AFTER;
@@ -86,14 +96,19 @@ function cacheKey(name) {
     return `stn_bp:${name}`;
 }
 
-// Prices the names from the cache or the STN server; returns the names left for backpack.tf (none:
-// the server answers for every name, with empty prices when it has no listings). Throws when the
-// server can't be reached or refuses the token.
+// Prices the names from the cache or the STN server; returns the names left for backpack.tf: those
+// the server has nothing for (no buy order, no sell listing). Throws when the server can't be
+// reached or refuses the token.
 async function fromStn(names, url, token) {
     const missing = [];
+    const empty = [];
+    const use = (name, price) => {
+        if (price.buyKeys > 0 || price.sellKeys > 0) prices.set(name, price);
+        else empty.push(name);
+    };
     for (const name of names) {
         const entry = GM_getValue(cacheKey(name), null);
-        if (entry && Date.now() - entry.at < STN_TTL) prices.set(name, entry.value);
+        if (entry && Date.now() - entry.at < STN_TTL) use(name, entry.value);
         else missing.push(name);
     }
     for (let i = 0; i < missing.length; i += STN_MAX_NAMES) {
@@ -106,10 +121,10 @@ async function fromStn(names, url, token) {
         for (const name of chunk) {
             const price = fromStnItem(data?.items?.[name], data?.key_price_ref);
             GM_setValue(cacheKey(name), { at: Date.now(), value: price });
-            prices.set(name, price);
+            use(name, price);
         }
     }
-    return [];
+    return empty;
 }
 
 // One item of the server's answer (prices in ref) → a price in keys.
@@ -131,8 +146,10 @@ export function fromStnItem(info, keyRef) {
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // backpack.tf names for the snapshot API: the effect's own item and the any-effect "Unusual <hat>".
+// "Strange Vivid Plasma California Cap" / "Strange Unusual California Cap" for a Strange one.
 export function snapshotNames(marketName, effectName) {
-    return { own: `${effectName} ${marketName.slice("Unusual ".length)}`, any: marketName };
+    const { strange, base } = unusualName(marketName);
+    return { own: `${strange ? "Strange " : ""}${effectName} ${base}`, any: marketName };
 }
 
 async function fromBptf(name, marketName, effectName) {
@@ -176,12 +193,13 @@ function formatSide(keys, refPerKey, showRef) {
     return keys.toFixed(2);
 }
 
-// "bp 6.00 / 6.43 keys" (buy / sell), or "bp 5 keys 12.33 ref / 6 keys" under a key or in keys + ref.
+// "bp 6.43 / 6.00 keys" (lowest sell / best buy order), or "bp 6 keys / 5 keys 12.33 ref" under a
+// key or in keys + ref.
 export function bpLine({ buyKeys, sellKeys }, { refPerKey, showRef }) {
     const decimal = !showRef && [buyKeys, sellKeys].every(k => !(k > 0) || k >= 1);
     const buy = formatSide(buyKeys, refPerKey, !decimal);
     const sell = formatSide(sellKeys, refPerKey, !decimal);
-    return `bp ${buy} / ${sell}${decimal && (buyKeys > 0 || sellKeys > 0) ? " keys" : ""}`;
+    return `bp ${sell} / ${buy}${decimal && (buyKeys > 0 || sellKeys > 0) ? " keys" : ""}`;
 }
 
 // The listing costs no more than backpack.tf's best buy order.
@@ -200,9 +218,9 @@ export function bpTooltip(price, options) {
     const side = keys => formatSide(keys, options.refPerKey, options.showRef) + (keys >= 1 && !options.showRef ? " keys" : "");
     const lines = [
         `backpack.tf for this effect (${price.source === "stn" ? "STN server" : "backpack.tf snapshot"})`,
-        `Best buy order: ${price.buyKeys > 0 ? side(price.buyKeys) + (price.anyEffect ? " (any-effect order)" : "") : "none"}`,
         `Lowest sell: ${price.sellKeys > 0 ? side(price.sellKeys) : "none"}, ${price.sellers} seller${price.sellers === 1 ? "" : "s"}`
             + (price.botSellers ? ` (${price.botSellers} bot${price.botSellers === 1 ? "" : "s"})` : ""),
+        `Best buy order: ${price.buyKeys > 0 ? side(price.buyKeys) + (price.anyEffect ? " (any-effect order)" : "") : "none"}`,
     ];
     if (price.source === "stn") lines.push(price.updatedAt ? `Snapshot ${ago(price.updatedAt)}` : "Never snapshotted: only listings the live feed has seen");
     else if (price.updatedAt) lines.push(`Fetched ${ago(price.updatedAt)}`);
