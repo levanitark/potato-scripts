@@ -51,7 +51,7 @@ test("navigator builds market names", () => {
     assert.equal(navigatorName({ strange: false, quality: "", killstreak: 2, base: "Rocket Launcher", tool: "Kit Fabricator" }), "Specialized Killstreak Rocket Launcher Kit Fabricator");
 });
 
-import { stnName, fromStnItem, merge, bpLine, isDeal, bpTooltip } from "../../scripts/steam-market-helper/src/bptf-prices.js";
+import { stnName, snapshotNames, fromStnItem, merge, bpLine, isDeal, bpTooltip } from "../../scripts/steam-market-helper/src/bptf-prices.js";
 import { summarize } from "../../shared/bptf-orders.js";
 
 test("STN names for plain unusuals only", () => {
@@ -61,6 +61,11 @@ test("STN names for plain unusuals only", () => {
     assert.equal(stnName("Strange Rocket Launcher", "Isotope"), null);
     assert.equal(stnName("Unusual Professional Killstreak Rocket Launcher", "Isotope"), null);
     assert.equal(stnName("Unusual Sandcats Rocket Launcher (Factory New)", "Isotope"), null);
+});
+
+test("snapshot API names are backpack.tf item names, not numeric SKUs", () => {
+    assert.deepEqual(snapshotNames("Unusual Brain-Warming Wear", "Nuts n' Bolts"),
+        { own: "Nuts n' Bolts Brain-Warming Wear", any: "Unusual Brain-Warming Wear" });
 });
 
 test("STN server answer → keys, any-effect order flagged", () => {

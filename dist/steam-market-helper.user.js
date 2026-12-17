@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         = Potato = Steam Market Helper
 // @namespace    https://github.com/levanitark/potato-scripts
-// @version      1.2.0
+// @version      1.2.1
 // @description  TF2 on the new Steam Community Market: site buttons, unusual effect, killstreak sheen/killstreaker and Fabricator parts on every listing, prices in keys, backpack.tf buy / sell for each unusual effect, PriceDB buttons, collection & grade and a quick navigator.
 // @author       Potato
 // @homepageURL  https://github.com/levanitark/potato-scripts#steam-market-helper
@@ -14,6 +14,7 @@
 // @connect      pricedb.io
 // @connect      backpack.tf
 // @connect      schema.autobot.tf
+// @connect      *
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_xmlhttpRequest
@@ -904,12 +905,12 @@
     if (/Killstreak|\((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle Scarred)\)/.test(base)) return null;
     return `Unusual ${effectName2} ${base}`;
   }
-  function bptfPrice(item, marketName2, effectName2, effectId2, config) {
+  function bptfPrice(marketName2, effectName2, config) {
     const name = stnName(marketName2, effectName2);
     if (!name) return void 0;
     if (prices.has(name)) return prices.get(name) ?? void 0;
     prices.set(name, null);
-    queue.set(name, { item, effectName: effectName2, effectId: effectId2 });
+    queue.set(name, { marketName: marketName2, effectName: effectName2 });
     clearTimeout(flushTimer);
     flushTimer = setTimeout(() => flush(config), 300);
     return void 0;
@@ -930,8 +931,8 @@
       notify();
     }
     for (const name of left) {
-      const { item, effectId: effectId2 } = batch.get(name);
-      bptfChain = bptfChain.then(() => fromBptf(name, item, effectId2)).then(notify, notify);
+      const { marketName: marketName2, effectName: effectName2 } = batch.get(name);
+      bptfChain = bptfChain.then(() => fromBptf(name, marketName2, effectName2)).then(notify, notify);
     }
   }
   function cacheKey2(name) {
@@ -972,13 +973,11 @@
     };
   }
   var wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  async function fromBptf(name, item, effectId2) {
-    if (item?.defindex == null || !effectId2) {
-      prices.set(name, merge(null, null, 0, "bptf"));
-      return;
-    }
-    const own = `${item.defindex};5;u${effectId2}`;
-    const any = `${item.defindex};5`;
+  function snapshotNames(marketName2, effectName2) {
+    return { own: `${effectName2} ${marketName2.slice("Unusual ".length)}`, any: marketName2 };
+  }
+  async function fromBptf(name, marketName2, effectName2) {
+    const { own, any } = snapshotNames(marketName2, effectName2);
     const fresh = (sku) => ordersCacheAgeMinutes(sku) != null && ordersCacheAgeMinutes(sku) < 30;
     try {
       if (!fresh(any)) await wait(BPTF_GAP);
@@ -1289,10 +1288,10 @@ Seller gets ${afterFees.slice(1)} after Steam's 13% fee`
     if (setting("showFees")) node.append(el("div", { className: "potato-keys-fees" }, `${afterFees} after fees`));
     return node;
   }
-  function addBptfLine(row, item, marketName2, effectName2, price) {
+  function addBptfLine(row, marketName2, effectName2, price) {
     const host = row.querySelector(".potato-market-price");
     if (!host || host.querySelector(".potato-bptf")) return;
-    const bp = bptfPrice(item, marketName2, effectName2, effectId(effectName2), stnServer);
+    const bp = bptfPrice(marketName2, effectName2, stnServer);
     if (!bp) return;
     const options = { refPerKey, showRef: setting("showRef") };
     const listingKeys = keyPrice > 0 ? price / keyPrice : 0;
@@ -1397,7 +1396,7 @@ Seller gets ${afterFees.slice(1)} after Steam's 13% fee`
         const price = keyConversion(buyerPrice(listing)) ?? (wantBptf && effectName2 ? el("div", { className: "potato-market-price" }) : null);
         if (price) placePrice(row, price);
       }
-      if (wantBptf && effectName2) addBptfLine(row, item, marketName2, effectName2, buyerPrice(listing));
+      if (wantBptf && effectName2) addBptfLine(row, marketName2, effectName2, buyerPrice(listing));
       if (row.querySelector(".potato-market-row")) continue;
       const tags = [];
       if (setting("showLinks")) tags.push(...linkButtons(rowItem));

@@ -79,7 +79,7 @@ Scripts that load data from other sites ask Tampermonkey for permission the firs
 |---|---|
 | Backpack.tf Classifieds | steamcommunity.com (Steam Market price) |
 | STN.tf Classifieds | backpack.tf, pricedb.io, schema.autobot.tf |
-| Steam Market Helper | pricedb.io, backpack.tf, schema.autobot.tf |
+| Steam Market Helper | pricedb.io, backpack.tf, schema.autobot.tf, and your own STN server if you set one (Tampermonkey asks first) |
 
 Choose **Always allow domain** when Tampermonkey asks.
 

@@ -4,6 +4,12 @@ Each script has its own version (shown in Tampermonkey). Entries are grouped by 
 
 ## 2026-12-17
 
+### Steam Market Helper 1.2.1
+- Fixed: the backpack.tf fallback showed `bp — / —` on every listing. backpack.tf's snapshot API
+  wants the item's name ("Nuts n' Bolts Brain-Warming Wear"), not a numeric SKU.
+- Fixed: Tampermonkey refused requests to your STN server. It now asks once ("Always allow
+  domain"); the server's address is still never in the script.
+
 ### Steam Market Helper 1.2.0
 - backpack.tf prices for each unusual effect: every Unusual hat / taunt listing shows
   `bp 6.00 / 6.43 keys`, the best buy order and lowest sell for that listing's own effect.

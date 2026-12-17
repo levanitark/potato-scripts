@@ -74,10 +74,10 @@ function keyConversion(price) {
 
 // "bp 6.00 / 6.43 keys" under the ~keys line: backpack.tf's best buy order / lowest sell for the
 // listing's effect. Green when the listing costs no more than the buy order.
-function addBptfLine(row, item, marketName, effectName, price) {
+function addBptfLine(row, marketName, effectName, price) {
     const host = row.querySelector(".potato-market-price");
     if (!host || host.querySelector(".potato-bptf")) return;
-    const bp = bptfPrice(item, marketName, effectName, effectIdByName(effectName), stnServer);
+    const bp = bptfPrice(marketName, effectName, stnServer);
     if (!bp) return; // loading: onPrices re-runs the page handler
     const options = { refPerKey, showRef: setting("showRef") };
     const listingKeys = keyPrice > 0 ? price / keyPrice : 0;
@@ -200,7 +200,7 @@ function decorateListingRows(item, marketName) {
             const price = keyConversion(buyerPrice(listing)) ?? (wantBptf && effectName ? el("div", { className: "potato-market-price" }) : null);
             if (price) placePrice(row, price);
         }
-        if (wantBptf && effectName) addBptfLine(row, item, marketName, effectName, buyerPrice(listing));
+        if (wantBptf && effectName) addBptfLine(row, marketName, effectName, buyerPrice(listing));
         if (row.querySelector(".potato-market-row")) continue;
         const tags = [];
         if (setting("showLinks")) tags.push(...linkButtons(rowItem));

@@ -6,8 +6,10 @@
 //      backpack.tf, bait orders left out, any-effect buy orders included. One request per page.
 //      Its URL and token are yours alone: they live in this script's settings or in the
 //      gitignored secrets.local.json, never in the public build.
-//   2. Otherwise backpack.tf's snapshot API, one request per effect (spaced out), plus one for
-//      the any-effect buy orders ("Unusual <hat>" with no effect).
+//   2. Otherwise backpack.tf's snapshot API (your backpack.tf login), one request per effect,
+//      spaced out, plus one for the any-effect buy orders. Its "sku" parameter is backpack.tf's
+//      item name: "Nuts n' Bolts Brain-Warming Wear", and "Unusual Brain-Warming Wear" for the
+//      any-effect orders; a numeric SKU ("30827;5;u31") finds nothing.
 // Prices are kept in keys: { buyKeys, sellKeys, anyEffect, sellers, botSellers, updatedAt, source }.
 
 import { gmJson } from "../../../shared/gm.js";
@@ -23,7 +25,7 @@ const BPTF_GAP = 1000;
 
 const prices = new Map(); // STN name → price, or null while it loads
 const listeners = new Set();
-let queue = new Map(); // STN name → { item, effectName, effectId }
+let queue = new Map(); // STN name → { marketName, effectName }
 let flushTimer = null;
 let stnDownUntil = 0;
 let bptfChain = Promise.resolve();
@@ -46,12 +48,12 @@ export function stnName(marketName, effectName) {
 }
 
 // The price for a listing's effect: a price object, undefined while it loads (asked for now).
-export function bptfPrice(item, marketName, effectName, effectId, config) {
+export function bptfPrice(marketName, effectName, config) {
     const name = stnName(marketName, effectName);
     if (!name) return undefined;
     if (prices.has(name)) return prices.get(name) ?? undefined;
     prices.set(name, null);
-    queue.set(name, { item, effectName, effectId });
+    queue.set(name, { marketName, effectName });
     clearTimeout(flushTimer);
     flushTimer = setTimeout(() => flush(config), 300);
     return undefined;
@@ -73,8 +75,8 @@ async function flush(config) {
         notify();
     }
     for (const name of left) {
-        const { item, effectId } = batch.get(name);
-        bptfChain = bptfChain.then(() => fromBptf(name, item, effectId)).then(notify, notify);
+        const { marketName, effectName } = batch.get(name);
+        bptfChain = bptfChain.then(() => fromBptf(name, marketName, effectName)).then(notify, notify);
     }
 }
 
@@ -128,13 +130,13 @@ export function fromStnItem(info, keyRef) {
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function fromBptf(name, item, effectId) {
-    if (item?.defindex == null || !effectId) {
-        prices.set(name, merge(null, null, 0, "bptf"));
-        return;
-    }
-    const own = `${item.defindex};5;u${effectId}`;
-    const any = `${item.defindex};5`;
+// backpack.tf names for the snapshot API: the effect's own item and the any-effect "Unusual <hat>".
+export function snapshotNames(marketName, effectName) {
+    return { own: `${effectName} ${marketName.slice("Unusual ".length)}`, any: marketName };
+}
+
+async function fromBptf(name, marketName, effectName) {
+    const { own, any } = snapshotNames(marketName, effectName);
     const fresh = sku => ordersCacheAgeMinutes(sku) != null && ordersCacheAgeMinutes(sku) < 30;
     try {
         if (!fresh(any)) await wait(BPTF_GAP);
